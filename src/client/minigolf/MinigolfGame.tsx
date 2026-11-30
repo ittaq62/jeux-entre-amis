@@ -441,6 +441,16 @@ export function MinigolfGame({
             <Icon name="eye" size={18} />
             <span className="mg-btn-label">Vue du trou</span>
           </button>
+          {/* Les règles, à portée de main pendant la partie (la partie continue pendant qu'on les lit) */}
+          <button
+            className="btn btn-sm btn-ghost mg-icon-btn"
+            onClick={() => setHelp(true)}
+            aria-label="Règles du jeu"
+            title="Règles du jeu"
+            aria-haspopup="dialog"
+          >
+            <Icon name="info" size={18} />
+          </button>
           <SoundButton className="btn btn-sm btn-ghost mg-icon-btn mg-sound-btn" />
           <button className="btn btn-sm btn-ghost mg-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
