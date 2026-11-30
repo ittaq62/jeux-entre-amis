@@ -123,8 +123,8 @@ export function loft(touch: boolean): Salle {
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(-3.8, 1.5, 3.0), look: new THREE.Vector3(2, 1.2, 3.8) },
     spots: [
-      { x: -2.8, y: FLOOR + 0.5, z: -2.85, yaw: 0, sit: true },
-      { x: -2.0, y: FLOOR + 0.5, z: -2.85, yaw: 0, sit: true },
+      { x: -2.8, y: FLOOR + 0.5, z: -2.85, yaw: 0, sit: true, edge: 0.4 },
+      { x: -2.0, y: FLOOR + 0.5, z: -2.85, yaw: 0, sit: true, edge: 0.4 },
       { x: 3.4, y: FLOOR, z: 0.2, yaw: -1.6, sit: false },
       { x: -3.6, y: FLOOR, z: 1.2, yaw: 1.7, sit: false },
       { x: 1.2, y: FLOOR, z: 2.8, yaw: 3.1, sit: false },

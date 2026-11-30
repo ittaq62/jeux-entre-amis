@@ -347,8 +347,8 @@ export function bibliotheque(touch: boolean): Salle {
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(3.6, 1.6, 3.0), look: new THREE.Vector3(-2, 0.8, -D) },
     spots: [
-      { x: -3.0, y: FLOOR + 0.48, z: -2.5, yaw: 0.6, sit: true },
-      { x: 3.0, y: FLOOR + 0.48, z: -2.6, yaw: -0.6, sit: true },
+      { x: -3.0, y: FLOOR + 0.48, z: -2.5, yaw: 0.6, sit: true, edge: 0.39 },
+      { x: 3.0, y: FLOOR + 0.48, z: -2.6, yaw: -0.6, sit: true, edge: 0.39 },
       { x: -2.7, y: FLOOR, z: 0.6, yaw: 1.7, sit: false },
       { x: 3.5, y: FLOOR, z: 0.4, yaw: -1.6, sit: false },
       { x: 0.8, y: FLOOR, z: 2.9, yaw: 3.1, sit: false },

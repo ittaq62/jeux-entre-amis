@@ -231,8 +231,8 @@ export function club(touch: boolean): Salle {
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(-3.6, 1.2, -2.6), look: new THREE.Vector3(0, -0.2, 0) },
     spots: [
-      { x: -1.75, y: FLOOR + 0.48, z: -2.35, yaw: 0.5, sit: true },
-      { x: 1.75, y: FLOOR + 0.48, z: -2.35, yaw: -0.5, sit: true },
+      { x: -1.75, y: FLOOR + 0.48, z: -2.35, yaw: 0.5, sit: true, edge: 0.39 },
+      { x: 1.75, y: FLOOR + 0.48, z: -2.35, yaw: -0.5, sit: true, edge: 0.39 },
       { x: -2.8, y: FLOOR, z: 1.6, yaw: 2.3, sit: false },
       { x: 2.9, y: FLOOR, z: 1.5, yaw: -2.3, sit: false },
       { x: 3.6, y: FLOOR, z: -0.8, yaw: -1.6, sit: false },

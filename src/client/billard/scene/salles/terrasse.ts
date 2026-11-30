@@ -194,8 +194,8 @@ export function terrasse(touch: boolean): Salle {
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(0.5, 1.4, 3.2), look: new THREE.Vector3(0, 0.6, -40) },
     spots: [
-      { x: -3.9, y: FLOOR + 0.35, z: 1.2, yaw: 1.3, sit: true },
-      { x: -3.9, y: FLOOR + 0.35, z: -0.4, yaw: 1.6, sit: true },
+      { x: -3.9, y: FLOOR + 0.35, z: 1.2, yaw: 1.3, sit: true, edge: 0.65 },
+      { x: -3.9, y: FLOOR + 0.35, z: -0.4, yaw: 1.6, sit: true, edge: 0.65 },
       { x: 3.4, y: FLOOR, z: -1.0, yaw: -1.6, sit: false },
       { x: 3.4, y: FLOOR, z: 1.0, yaw: -1.6, sit: false },
       { x: 0.8, y: FLOOR, z: 2.8, yaw: 3.1, sit: false },

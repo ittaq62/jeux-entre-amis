@@ -24,7 +24,7 @@ const SHOULDER_X = 0.25;
 const HEAD_R = 0.34;
 const UPPER = 0.26;
 const FORE = 0.25;
-const THIGH = 0.235;
+export const THIGH = 0.235;
 const SHIN = 0.215;
 /** Le bras tendu (de l'épaule au poignet) */
 export const REACH = UPPER + FORE - 0.02;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { route } from "./people.ts";
+import { route, seatPlace } from "./people.ts";
 
 const HX = 1.62,
   HZ = 1.06;
@@ -50,5 +50,33 @@ describe("le chemin autour de la table", () => {
     const a = new THREE.Vector3(1.0, 0, 1.0);
     const path = check(a, new THREE.Vector3(1.0, 0, -1.9));
     expect(Math.abs(path[0]!.z) > HZ || Math.abs(path[0]!.x) > HX).toBe(true);
+  });
+});
+
+describe("s'asseoir sans que les jambes traversent le siège", () => {
+  const thigh = 0.235 * 1.22;
+  // Un fauteuil en (1, 2), tourné vers −x (yaw −π/2 : son devant, +z tourné, regarde −x), bord avant à 0,39 m
+  const chair = { x: 1, y: 0.48, z: 2, yaw: -Math.PI / 2, sit: true, edge: 0.39 };
+
+  it("assis assez en avant pour que les genoux passent le bord de l'assise", () => {
+    const p = seatPlace(chair, thigh);
+    const front = 1 - 0.39; // le bord avant, côté −x
+    const knees = p.x - thigh; // le genou, une cuisse devant les hanches
+    // Une bonne marge : le genou a son épaisseur
+    expect(knees).toBeLessThan(front - 0.08);
+    expect(p.z).toBeCloseTo(2);
+    // Le personnage regarde du même côté que le fauteuil (son devant est −z tourné de yaw)
+    expect(-Math.sin(p.yaw)).toBeCloseTo(-1);
+  });
+
+  it("on arrive par devant le siège, hors de l'assise", () => {
+    const p = seatPlace(chair, thigh);
+    expect(p.ax).toBeLessThan(1 - 0.39 - 0.2);
+    expect(p.az).toBeCloseTo(2);
+  });
+
+  it("une place debout, ou un siège peu profond, ne bouge pas", () => {
+    expect(seatPlace({ x: 0, y: 0, z: 3, yaw: 0, sit: false }, thigh).z).toBe(3);
+    expect(seatPlace({ x: 0, y: 0.45, z: 3, yaw: 0, sit: true, edge: 0.15 }, thigh).z).toBe(3);
   });
 });

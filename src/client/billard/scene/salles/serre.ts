@@ -207,8 +207,8 @@ export function serre(touch: boolean): Salle {
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(-4.0, 2.6, 2.8), look: new THREE.Vector3(3, 2.5, -3) },
     spots: [
-      { x: -2.9, y: FLOOR + 0.48, z: -2.9, yaw: 0, sit: true },
-      { x: -2.3, y: FLOOR + 0.48, z: -2.9, yaw: 0, sit: true },
+      { x: -2.9, y: FLOOR + 0.48, z: -2.9, yaw: 0, sit: true, edge: 0.23 },
+      { x: -2.3, y: FLOOR + 0.48, z: -2.9, yaw: 0, sit: true, edge: 0.23 },
       { x: 3.6, y: FLOOR, z: -0.8, yaw: -1.6, sit: false },
       { x: -3.6, y: FLOOR, z: 1.2, yaw: 1.6, sit: false },
       { x: 1.0, y: FLOOR, z: 2.6, yaw: 3.1, sit: false },

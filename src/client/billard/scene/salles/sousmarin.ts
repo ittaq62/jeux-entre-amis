@@ -252,8 +252,8 @@ export function sousmarin(touch: boolean): Salle {
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(3.4, 2.2, 2.8), look: new THREE.Vector3(-3, 2.4, -5) },
     spots: [
-      { x: Math.cos(0.9) * 3.55, y: FLOOR + 0.45, z: Math.sin(0.9) * 3.55, yaw: -0.9 - Math.PI / 2, sit: true },
-      { x: Math.cos(3.9) * 3.55, y: FLOOR + 0.45, z: Math.sin(3.9) * 3.55, yaw: -3.9 - Math.PI / 2, sit: true },
+      { x: Math.cos(0.9) * 3.55, y: FLOOR + 0.45, z: Math.sin(0.9) * 3.55, yaw: -0.9 - Math.PI / 2, sit: true, edge: 0.25 },
+      { x: Math.cos(3.9) * 3.55, y: FLOOR + 0.45, z: Math.sin(3.9) * 3.55, yaw: -3.9 - Math.PI / 2, sit: true, edge: 0.25 },
       { x: 3.0, y: FLOOR, z: -1.4, yaw: -1.2, sit: false },
       { x: -3.2, y: FLOOR, z: 0.6, yaw: 1.8, sit: false },
       { x: 0.4, y: FLOOR, z: 3.2, yaw: 3.1, sit: false },

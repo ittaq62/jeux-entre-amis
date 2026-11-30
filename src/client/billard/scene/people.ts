@@ -10,7 +10,7 @@ import type { Table } from "../../../shared/games/billard/table.ts";
 import { headCanvas } from "../../bolides/scene/faces.ts";
 import { blend, ease, reactPose, STAND, walkPose, type Pose } from "../../bowling/scene/bowler.ts";
 import { CUE_LENGTH, CueStick } from "./cue.ts";
-import { HIPS_Y, PLAYER_SCALE, PlayerModel, REACH, shoulderOf, type Elbows, type V3 } from "./player.ts";
+import { HIPS_Y, PLAYER_SCALE, PlayerModel, REACH, shoulderOf, THIGH, type Elbows, type V3 } from "./player.ts";
 import type { Spot } from "./salles/common.ts";
 import { TOUCH } from "./TableScene.ts";
 import { FLOOR } from "./salles/decor.ts";
@@ -55,6 +55,27 @@ export interface PeopleFrame {
   camera: THREE.Vector3;
   /** Celui qui joue, c'est moi : je vise de ses yeux, il est déjà en place */
   mine: boolean;
+}
+
+/** Une place pour un personnage : tournée pour lui ; assise, avec le point devant le siège par où il arrive et repart */
+interface Place extends Spot {
+  ax?: number;
+  az?: number;
+}
+
+/** Une place assise : le siège (assez en avant pour que les genoux passent le bord) et le point juste devant */
+export function seatPlace(s: Spot, thigh: number): Place {
+  const place: Place = { ...s, yaw: s.yaw + Math.PI };
+  if (!s.sit || s.edge === undefined) return place;
+  // Le devant du meuble (+z tourné de son yaw)
+  const fx = Math.sin(s.yaw),
+    fz = Math.cos(s.yaw);
+  const shift = Math.max(0, s.edge + 0.1 - thigh);
+  place.x = s.x + fx * shift;
+  place.z = s.z + fz * shift;
+  place.ax = s.x + fx * (s.edge + 0.32);
+  place.az = s.z + fz * (s.edge + 0.32);
+  return place;
 }
 
 interface Person {
@@ -226,9 +247,11 @@ function seatedPose(crouch: number, t: number, seed: number, cheer: number): Pos
       [-0.27, hy + 0.24, 0.16],
       [0.1, hy + 0.15, 0.27],
     ],
+    // Les cuisses presque à plat sur l'assise, les tibias droits : les pieds pendent un peu (des jambes courtes sur un
+    // siège à hauteur d'adulte, comme un enfant) ; au sol, la cuisse plongeait et le genou rentrait dans le siège
     feet: [
-      [-0.14, 0, 0.3],
-      [0.14, 0, 0.33],
+      [-0.13, Math.max(0, hy - 0.25), 0.31],
+      [0.13, Math.max(0, hy - 0.25), 0.33],
     ],
     nod: 0.05 + Math.sin(t * 0.6 + seed) * 0.05,
     turn: 0,
@@ -252,7 +275,7 @@ export class TablePeople {
   private heads = new Map<string, Promise<HTMLCanvasElement>>();
   private spots: Spot[] = [];
   /** Les mêmes places, tournées pour un personnage */
-  private places: Spot[] = [];
+  private places: Place[] = [];
   private table: Table | null = null;
   private disposed = false;
   private chalkGeo = new THREE.BoxGeometry(0.022, 0.022, 0.022);
@@ -265,7 +288,7 @@ export class TablePeople {
     if (spots !== this.spots) {
       this.spots = spots;
       // Une place de salle est tournée comme son meuble (devant : +z) ; un personnage a son devant en −z
-      this.places = spots.map((s) => ({ ...s, yaw: s.yaw + Math.PI }));
+      this.places = spots.map((s) => seatPlace(s, THIGH * S));
       // Une autre salle : chacun à sa nouvelle place, tout de suite
       for (const p of this.people.values()) {
         this.homeOf(p, p.pos);
@@ -391,7 +414,7 @@ export class TablePeople {
   // Les places
   // -------------------------------------------------------------------------
 
-  private homeSpot(p: Person): Spot {
+  private homeSpot(p: Person): Place {
     const n = this.places.length;
     if (n === 0) {
       const a = p.index * 1.3;
@@ -418,8 +441,22 @@ export class TablePeople {
     return [t.lx + t.cushionW + t.rail + 0.32, t.ly + t.cushionW + t.rail + 0.32];
   }
 
+  /** Le point devant son siège (s'il est assis à sa place), sinon null */
+  private approachOf(p: Person, out: THREE.Vector3): THREE.Vector3 | null {
+    const s = this.homeSpot(p);
+    if (!s.sit || s.ax === undefined || s.az === undefined) return null;
+    return out.set(s.ax, FLOOR, s.az);
+  }
+
   private walkTo(p: Person, to: THREE.Vector3) {
     const [hx, hz] = this.walkBox();
+    // Il se lève : d'abord devant son siège (pas à travers l'assise ni le dossier)
+    const app = this.approachOf(p, new THREE.Vector3());
+    const seat = this.homeOf(p, new THREE.Vector3());
+    if (app && p.pos.distanceTo(seat) < app.distanceTo(seat) * 0.6 && to.distanceTo(app) > 0.1) {
+      p.path = [app.clone(), ...route(app, to, hx, hz)];
+      return;
+    }
     p.path = route(p.pos, to, hx, hz);
   }
 
@@ -576,13 +613,23 @@ export class TablePeople {
       goalPos = this.homeOf(p, new THREE.Vector3());
       goalYaw = this.homeSpot(p).yaw;
     }
+    // Un siège : on y va par le point devant, puis on s'assoit en reculant (le dernier pas se fait assis)
+    let settling = false;
+    if (p.goal === "home") {
+      const app = this.approachOf(p, tmpC);
+      if (app) {
+        const reach = app.distanceTo(goalPos);
+        if (p.pos.distanceTo(goalPos) > reach + 0.06 || p.path.length) goalPos = app.clone();
+        else settling = true;
+      }
+    }
 
     // Y aller : d'un coup (c'est moi qui vise), en marchant (contourner la table), ou en glissant (un petit pas)
     if (isShooter && atTable && (f.mine || striking)) {
       p.pos.copy(goalPos);
       p.yaw = goalYaw;
       p.path = [];
-    } else {
+    } else if (!settling) {
       const lastStop = p.path.length ? p.path[p.path.length - 1]! : p.pos;
       if (lastStop.distanceTo(goalPos) > 0.55) this.walkTo(p, goalPos);
       else if (p.path.length) p.path[p.path.length - 1]!.copy(goalPos);
@@ -620,7 +667,8 @@ export class TablePeople {
 
     // Sa posture
     const spot = this.homeSpot(p);
-    const sitting = !walking && p.goal === "home" && spot.sit && p.pos.distanceTo(tmpB.set(spot.x, FLOOR, spot.z)) < 0.05;
+    // Assis dès qu'il recule vers son siège (sans point devant : arrivé sur la place)
+    const sitting = !walking && p.goal === "home" && spot.sit && (settling || p.pos.distanceTo(tmpB.set(spot.x, FLOOR, spot.z)) < 0.05);
     const react = p.react && t >= p.react.at && t < p.react.until ? p.react : null;
     if (p.react && t >= p.react.until) p.react = null;
     if (walking) {

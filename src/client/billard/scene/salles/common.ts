@@ -15,6 +15,11 @@ export interface Spot {
   /** Vers où il regarde, comme on tourne un meuble de la salle (angle autour de la verticale ; 0 : vers +z) */
   yaw: number;
   sit: boolean;
+  /**
+   * Assis : du centre de la place au bord avant de l'assise (m). On s'assoit assez en avant pour que les genoux passent
+   * ce bord (sinon les jambes traversent le siège), et on y arrive par devant
+   */
+  edge?: number;
 }
 
 export interface Salle {
