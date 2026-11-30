@@ -17,6 +17,7 @@ import { BallSwatch } from "./LookPicker.tsx";
 import { strikeBurst } from "./strikeFx.ts";
 import { kmh, slantName, spinName } from "./gesture.ts";
 import { BowlingRuntime, type HudState, type Moment } from "./runtime.ts";
+import { ThrowZones } from "./ThrowZones.tsx";
 import { FinalSheet, Sheet, type SheetPlayer } from "./Scoresheet.tsx";
 import * as sfx from "./sfx.ts";
 import { watchFirstSeconds } from "../lib/firstSeconds.ts";
@@ -312,6 +313,15 @@ export function BowlingGame({
             <Icon name="list" size={18} />
             <span className="bw-btn-label">Scores</span>
           </button>
+          <button
+            className="btn btn-sm btn-ghost bw-icon-btn"
+            onClick={() => setHelp(true)}
+            title="Les règles et le geste"
+            aria-label="Les règles"
+          >
+            <Icon name="info" size={18} />
+            <span className="bw-btn-label">Règles</span>
+          </button>
           <SoundButton className="btn btn-sm btn-ghost bw-icon-btn" />
           <button className="btn btn-sm btn-ghost bw-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
@@ -360,10 +370,11 @@ export function BowlingGame({
             <span className="bw-grip-ring" />
             <BallSwatch look={myLook} size={70} />
           </div>
+          {!coaching && <ThrowZones hud={hud} />}
           {!coaching && (
             <p className="bw-tip">
               {v.throws === 0 || readout === null
-                ? "Appuie sur la boule, recule, pousse vers l'avant et lâche · glisse en bas pour te placer, en haut pour viser"
+                ? "Appuie sur la boule, recule, puis pousse vers le haut et lâche : la boule part dans le sens de ton geste"
                 : readout}
             </p>
           )}

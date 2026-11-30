@@ -10,7 +10,7 @@ const GRIP = { x: 0.5, y: 0.6 };
 
 export const BOWLING_COACH: readonly CoachStep[] = [
   {
-    say: "Appuie sur la boule, recule, puis pousse d'un coup vers le haut et lâche",
+    say: "Appuie sur la boule, recule, puis pousse bien droit vers le haut et lâche",
     path: [
       { x: GRIP.x, y: GRIP.y, t: 0 },
       { x: GRIP.x, y: GRIP.y, t: 450, down: true },

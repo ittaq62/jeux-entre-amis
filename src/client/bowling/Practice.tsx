@@ -24,6 +24,7 @@ import { BOWLING_COACH, bowlingHaptics } from "./coach.ts";
 import { kmh, slantName, spinName } from "./gesture.ts";
 import { BallSwatch } from "./LookPicker.tsx";
 import { BowlingRuntime, type HudState } from "./runtime.ts";
+import { ThrowZones } from "./ThrowZones.tsx";
 import { strikeBurst } from "./strikeFx.ts";
 import * as sfx from "./sfx.ts";
 
@@ -208,11 +209,12 @@ export function Practice({
             <span className="bw-grip-ring" />
             <BallSwatch look={look} size={70} />
           </div>
+          {!coaching && hud && <ThrowZones hud={hud} />}
           {!coaching && (
             <p className="bw-tip">
               {readout ??
                 (view.throws === 0
-                  ? "Appuie sur la boule, recule, pousse vers l'avant et lâche · glisse en bas pour te placer, en haut pour viser"
+                  ? "Appuie sur la boule, recule, puis pousse vers le haut et lâche : la boule part dans le sens de ton geste"
                   : "Rien ne compte ici : relance autant que tu veux")}
             </p>
           )}

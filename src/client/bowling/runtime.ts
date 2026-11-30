@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import type { AvatarConfig } from "../../shared/avatar.ts";
-import type { PinSpot } from "../../shared/games/bowling/lane.ts";
+import { HEAD_PIN, LANE_HALF, type PinSpot } from "../../shared/games/bowling/lane.ts";
 import type { BowlingLook } from "../../shared/games/bowling/looks.ts";
 import { colorOf } from "../../shared/games/bowling/looks.ts";
 import { physOf, SLOWMO_MS, WINDUP_MS, type ThrowRecord } from "../../shared/games/bowling/match.ts";
@@ -14,7 +14,7 @@ import { HZ, type PhysEvent, type World } from "../../shared/games/bowling/physi
 import { isSplit } from "../../shared/games/bowling/score.ts";
 import { cleanThrow, DIR_MAX, MAX_STEPS, startThrow, X_MAX, type ThrowParams } from "../../shared/games/bowling/throw.ts";
 import { headCanvas } from "../bolides/scene/faces.ts";
-import { armAngle, release, type Refusal, type Release, type Sample } from "./gesture.ts";
+import { armAngle, liveTilt, release, slantDev, type Refusal, type Release, type Sample } from "./gesture.ts";
 import { BallModel } from "./scene/ball.ts";
 import { BallTrail } from "./scene/trail.ts";
 import {
@@ -47,7 +47,13 @@ export interface HudState {
   /** L'angle de son bras (pour la jauge) */
   arm: number;
   fps: number;
+  /** Il s'est déjà placé, il a déjà visé, sur cette page (les étiquettes « se placer » et « viser » s'en vont) */
+  placed: boolean;
+  aimed: boolean;
 }
+
+/** Ce que le joueur a déjà fait au moins une fois sur cette page, d'une partie à l'autre */
+const used = { place: false, aim: false };
 
 /** Un moment du lancer, pour le son et l'écran */
 export type Moment =
@@ -152,6 +158,8 @@ export class BowlingRuntime {
   private samples: Sample[] = [];
   private backAt = 0;
   private arm = 0;
+  /** Pendant le geste : l'écart de direction qu'il donnerait s'il partait maintenant (la flèche le suit en direct) */
+  private liveDev = 0;
   private keys = new Set<string>();
   private lastPose = 0;
   private lastPoseKey = "";
@@ -163,6 +171,9 @@ export class BowlingRuntime {
   private camReady = false;
   private shot = "";
   private arrow: THREE.Mesh;
+  /** Le trait du doigt pendant le geste, par-dessus l'image : on voit s'il part droit ou de travers */
+  private trace: SVGSVGElement;
+  private traceLine: SVGPolylineElement;
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
   private heads = new Map<string, Promise<HTMLCanvasElement>>();
@@ -191,6 +202,13 @@ export class BowlingRuntime {
     this.arrow.renderOrder = 5;
     this.arrow.visible = false;
     this.scene.scene.add(this.arrow);
+    const SVG = "http://www.w3.org/2000/svg";
+    this.trace = document.createElementNS(SVG, "svg");
+    this.trace.setAttribute("class", "bw-trace");
+    this.trace.setAttribute("aria-hidden", "true");
+    this.traceLine = document.createElementNS(SVG, "polyline");
+    this.trace.append(this.traceLine);
+    host.append(this.trace);
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -386,6 +404,7 @@ export class BowlingRuntime {
     window.removeEventListener("pointercancel", this.onCancel);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keyup", this.onKeyUp);
+    this.trace.remove();
     for (const b of this.bowlers.values()) {
       b.model.dispose();
       b.ball.dispose();
@@ -501,7 +520,14 @@ export class BowlingRuntime {
     this.sendPose(now);
     this.scene.render(dt);
     const thrower = v.players[v.turn];
-    this.o.onHud({ canThrow: this.canThrow(now), swinging: this.drag?.mode === "swing", arm: this.arm, fps: this.scene.fps });
+    this.o.onHud({
+      canThrow: this.canThrow(now),
+      swinging: this.drag?.mode === "swing",
+      arm: this.arm,
+      fps: this.scene.fps,
+      placed: used.place,
+      aimed: used.aim,
+    });
     void thrower;
   };
 
@@ -762,15 +788,35 @@ export class BowlingRuntime {
   private updateArrow() {
     const v = this.view!;
     const thrower = v.players[v.turn];
-    const show =
-      v.phase === "aim" && thrower !== undefined && (thrower.id === this.o.me ? this.drag?.mode !== "swing" : Boolean(this.remote));
+    const mine = thrower?.id === this.o.me;
+    const swinging = mine && this.drag?.mode === "swing";
+    const show = v.phase === "aim" && thrower !== undefined && (mine ? !this.pending : Boolean(this.remote));
     this.arrow.visible = show;
     if (!show) return;
-    const x = thrower!.id === this.o.me ? this.stanceX : this.remote!.x;
-    const d = thrower!.id === this.o.me ? this.aimD : this.remote!.d;
+    const x = mine ? this.stanceX : this.remote!.x;
+    // Pendant son geste, la flèche suit la main : un geste qui penche la fait tourner d'autant
+    const d = mine ? clamp(this.aimD + (swinging ? this.liveDev : 0), -DIR_MAX, DIR_MAX) : this.remote!.d;
     const len = 5;
     this.arrow.position.set(x + d * (0.4 + len / 2), 0.003, -0.4 - len / 2);
     this.arrow.rotation.set(-Math.PI / 2, 0, -Math.atan(d));
+    // La ligne droite sort de la piste avant les quilles : la flèche (et le trait du doigt) passent au rouge
+    const offLane = Math.abs(x + d * HEAD_PIN) > LANE_HALF + 0.05;
+    (this.arrow.material as THREE.MeshBasicMaterial).color.set(offLane ? 0xff4a3d : 0xffffff);
+    if (swinging) this.trace.classList.toggle("is-off-lane", offLane);
+  }
+
+  /** Le trait du doigt : on le dessine pendant le geste ; lâché, il s'efface (en rouge si le geste ne lance pas) */
+  private drawTrace(state: "draw" | "gone" | "refused") {
+    const rect = this.scene.renderer.domElement.getBoundingClientRect();
+    if (state === "draw") {
+      const pts = this.samples.slice(-160);
+      this.traceLine.setAttribute("points", pts.map((p) => `${(p.x - rect.left).toFixed(1)},${(p.y - rect.top).toFixed(1)}`).join(" "));
+      this.trace.classList.add("is-on");
+      this.trace.classList.remove("is-refused");
+    } else {
+      this.trace.classList.remove("is-on");
+      this.trace.classList.toggle("is-refused", state === "refused");
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -883,6 +929,8 @@ export class BowlingRuntime {
       this.samples = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }];
       this.backAt = 0;
       this.arm = 0;
+      this.liveDev = 0;
+      this.drawTrace("draw");
     }
     try {
       (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -898,14 +946,18 @@ export class BowlingRuntime {
     const h = rect.height;
     if (d.mode === "move") {
       this.stanceX = clamp(d.x0 + ((e.clientX - d.x) / rect.width) * 1.6, -X_MAX, X_MAX);
+      if (Math.abs(e.clientX - d.x) > 12) used.place = true;
     } else if (d.mode === "aim") {
       this.aimD = clamp(d.d0 + ((e.clientX - d.x) / rect.width) * 0.06, -0.045, 0.045);
+      if (Math.abs(e.clientX - d.x) > 12) used.aim = true;
     } else {
       const list = e.getCoalescedEvents?.();
       for (const c of list && list.length > 0 ? list : [e]) this.samples.push({ t: c.timeStamp, x: c.clientX, y: c.clientY });
       if (this.samples.length > 400) this.samples.splice(0, this.samples.length - 400);
       this.arm = armAngle(this.samples[0]!, this.samples[this.samples.length - 1]!, h);
       if (this.backAt === 0 && this.arm < -0.35) this.backAt = performance.now();
+      this.liveDev = slantDev(liveTilt(this.samples, h));
+      this.drawTrace("draw");
     }
   };
 
@@ -917,7 +969,9 @@ export class BowlingRuntime {
     const rect = this.scene.renderer.domElement.getBoundingClientRect();
     this.samples.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
     const r = release(this.samples, rect.height);
+    this.drawTrace(typeof r === "string" ? "refused" : "gone");
     this.samples = [];
+    this.liveDev = 0;
     if (typeof r === "string") {
       this.arm = 0;
       this.backAt = 0;
@@ -932,10 +986,12 @@ export class BowlingRuntime {
   };
 
   private cancelSwing() {
+    if (this.drag?.mode === "swing") this.drawTrace("gone");
     this.drag = null;
     this.samples = [];
     this.arm = 0;
     this.backAt = 0;
+    this.liveDev = 0;
   }
 
   private throwBall(r: Release) {
@@ -981,6 +1037,9 @@ export class BowlingRuntime {
     else if (e.key === "ArrowRight") this.stanceX = clamp(this.stanceX + 0.027, -X_MAX, X_MAX);
     else if (e.key === "q" || e.key === "a") this.aimD = clamp(this.aimD - 0.002, -0.045, 0.045);
     else if (e.key === "d") this.aimD = clamp(this.aimD + 0.002, -0.045, 0.045);
+    else return;
+    if (e.key.startsWith("Arrow")) used.place = true;
+    else used.aim = true;
   };
 
   private onKeyUp = (e: KeyboardEvent) => {

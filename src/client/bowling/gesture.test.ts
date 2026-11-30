@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armAngle, release, slantName, spinName, type Sample } from "./gesture.ts";
+import { armAngle, liveTilt, release, slantDev, slantName, spinName, type Sample } from "./gesture.ts";
 
 const H = 800;
 
@@ -51,8 +51,9 @@ describe("bowling : le geste du lancer", () => {
   it("un geste qui penche fait dévier la boule, sans donner d'effet, et on le dit", () => {
     const r = release(swing({ drift: 0.15 }), H);
     if (typeof r !== "object") throw new Error("pas de lancer");
-    // Un geste qui penche de 30 % : la boule part à plus de 20 cm de sa cible au bout de la piste
-    expect(r.dev * 18.3).toBeGreaterThan(0.2);
+    // Un geste qui penche de 30 % : la boule part à plus de 60 cm de sa cible au bout de la piste (la rigole, depuis le
+    // milieu)
+    expect(r.dev * 18.3).toBeGreaterThan(0.6);
     expect(Math.abs(r.s)).toBeLessThan(2);
     expect(slantName(r.dev)).toBe("geste de travers, à droite");
     const straight = release(swing({}), H);
@@ -81,5 +82,26 @@ describe("bowling : le geste du lancer", () => {
     const s0 = { t: 0, x: 0, y: 400 };
     expect(armAngle(s0, { t: 1, x: 0, y: 600 }, H)).toBeLessThan(-1);
     expect(armAngle(s0, { t: 1, x: 0, y: 300 }, H)).toBeGreaterThan(0.5);
+  });
+
+  it("un geste presque droit pardonne, un geste bien penché part dans la rigole", () => {
+    // Au bout de la piste (18,3 m) : penché de 10 %, une dizaine de centimètres ; de 20 %, une trentaine ; de 30 %, plus
+    // de 60 cm (depuis le milieu, la boule tombe dans la rigole à partir d'environ 60 cm)
+    expect(slantDev(0.1) * 18.3).toBeGreaterThan(0.08);
+    expect(slantDev(0.1) * 18.3).toBeLessThan(0.13);
+    expect(slantDev(0.2) * 18.3).toBeGreaterThan(0.25);
+    expect(slantDev(0.2) * 18.3).toBeLessThan(0.35);
+    expect(slantDev(0.3) * 18.3).toBeGreaterThan(0.6);
+    expect(slantDev(-0.3)).toBeCloseTo(-slantDev(0.3), 10);
+    expect(slantDev(5)).toBeLessThanOrEqual(0.075);
+  });
+
+  it("pendant le geste, on lit déjà de combien il penche", () => {
+    const pts = swing({ drift: 0.15 });
+    const tilt = liveTilt(pts, H);
+    expect(tilt).toBeGreaterThan(0.2);
+    expect(liveTilt(swing({}), H)).toBeCloseTo(0, 2);
+    // Le bras encore en arrière : rien à dire
+    expect(liveTilt(pts.slice(0, 3), H)).toBe(0);
   });
 });

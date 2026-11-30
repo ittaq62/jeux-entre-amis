@@ -18,13 +18,17 @@ export function HowToPlay({ compact = false }: { compact?: boolean }) {
             </li>
             <li>
               <kbd>Glisser en haut</kbd>
-              <span>Viser : la flèche sur la piste tourne (ou les touches Q et D)</span>
+              <span>
+                Viser : la flèche sur la piste tourne (ou les touches Q et D). Elle passe au rouge quand elle mène dans la rigole.
+              </span>
             </li>
             <li>
               <kbd>Appuyer sur la boule</kbd>
               <span>
-                Puis <strong>reculer</strong> (ton bras part en arrière), <strong>pousser vers l'avant et lâcher</strong> : plus ton geste
-                est vif, plus la boule va vite. S'il part de travers, la boule aussi : après le lancer, on te dit de quel côté.
+                Puis <strong>reculer</strong> (ton bras part en arrière), <strong>pousser vers le haut et lâcher</strong> : plus ton geste
+                est vif, plus la boule va vite. <strong>La boule part dans le sens de ton geste</strong> : bien droit, elle suit la flèche ;
+                s'il penche, la flèche tourne avec ta main pendant le geste, et un geste qui penche beaucoup finit dans la rigole. Après le
+                lancer, on te dit de quel côté il penchait.
               </span>
             </li>
             <li>

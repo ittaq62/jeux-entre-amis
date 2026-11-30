@@ -86,12 +86,35 @@ export function release(samples: readonly Sample[], h: number): Release | Refusa
   // Le coup de poignet : ce que la fin du geste a de plus sur le côté que tout le reste
   const flick = vy > STILL ? vx / vy - tilt : 0;
   const v = Math.max(SPEED_MIN, Math.min(SPEED_MAX, 3.0 + up * 1.4));
-  // Un geste qui penche de 10 % envoie la boule à près de 10 cm de sa cible, au bout de la piste
-  const dev = Math.max(-DIR_MAX, Math.min(DIR_MAX, tilt * 0.05));
+  const dev = slantDev(tilt);
   // Un petit écart de la main ne compte pas : l'effet ne vient que d'un vrai coup de poignet
   const f = Math.abs(flick) < 0.06 ? 0 : flick - Math.sign(flick) * 0.06;
   const s = Math.max(-SPIN_MAX, Math.min(SPIN_MAX, -f * 42));
   return { v, dev, s, up, flick };
+}
+
+/**
+ * L'écart de direction que donne un geste qui penche (`tilt` : de combien il va de côté pour une hauteur d'écran vers
+ * l'avant). Un geste presque droit pardonne : penché de 10 %, la boule arrive à une dizaine de centimètres de sa cible
+ * au bout de la piste ; puis l'écart grandit vite : penché de 20 %, une trentaine de centimètres ; de 30 %, plus de
+ * 60 cm, la rigole si on visait le milieu.
+ */
+export function slantDev(tilt: number): number {
+  return Math.max(-DIR_MAX, Math.min(DIR_MAX, tilt * 0.05 + tilt * tilt * tilt * 0.75));
+}
+
+/**
+ * Pendant le geste : de combien il penche jusqu'ici, depuis son point le plus bas (le bras en arrière) ; 0 tant que la
+ * main n'est pas assez repartie vers l'avant pour le dire. La flèche montre en direct où partirait la boule.
+ */
+export function liveTilt(samples: readonly Sample[], h: number): number {
+  if (samples.length < 2) return 0;
+  let low = 0;
+  for (let i = 1; i < samples.length; i++) if (samples[i]!.y > samples[low]!.y) low = i;
+  const a = samples[low]!,
+    b = samples[samples.length - 1]!;
+  const fwdY = (a.y - b.y) / h;
+  return fwdY > 0.05 ? (b.x - a.x) / h / fwdY : 0;
 }
 
 /** Le geste parti de travers, pour comprendre où est allée la boule ("" : un geste droit) */
