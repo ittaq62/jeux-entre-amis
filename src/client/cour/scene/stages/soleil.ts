@@ -391,11 +391,12 @@ export class SoleilStage implements Stage {
   }
 
   reveal(k: number): Shot {
+    // Un tour du Tournesol à bonne distance (jamais à travers ses pétales) : de dos, de côté, son visage, puis l'allée
     return path(
       [
-        shot(26, 16, FLOWER_Z + 22, 0, HEAD_Y, FLOWER_Z, 48),
-        shot(10, 11, FLOWER_Z + 7, 0, HEAD_Y, FLOWER_Z, 40),
-        shot(-4, HEAD_Y + 1, FLOWER_Z - 7, 0, HEAD_Y, FLOWER_Z, 38),
+        shot(18, 14, FLOWER_Z + 16, 0, HEAD_Y, FLOWER_Z, 48),
+        shot(15, 11, FLOWER_Z - 1, 0, HEAD_Y, FLOWER_Z, 44),
+        shot(5, 10, FLOWER_Z - 12, 0, HEAD_Y - 0.5, FLOWER_Z, 42),
         shot(0, 4, -9, 0, 3, 20, 55),
       ],
       k,

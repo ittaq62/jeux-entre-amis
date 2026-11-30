@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { ActorTarget } from "./crowd.ts";
 import { Batch, type World } from "./world.ts";
 import { path, shot, type Shot } from "./stage.ts";
+import { COUR_NAME } from "../../../shared/games/cour/title.ts";
 
 /** Le panneau du portail : le nom du jeu en lettres d'ampoules */
 function signTexture(keep: <T extends { dispose: () => void }>(x: T) => T): THREE.CanvasTexture {
@@ -38,7 +39,7 @@ function signTexture(keep: <T extends { dispose: () => void }>(x: T) => T): THRE
   g.textBaseline = "middle";
   g.shadowColor = "rgba(0,0,0,0.35)";
   g.shadowOffsetY = 6;
-  g.fillText("LA COUR DES GRANDS", 512, 134);
+  g.fillText(COUR_NAME.toUpperCase(), 512, 134, 940);
   const t = keep(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -82,20 +83,15 @@ export class Arrival {
       m.receiveShadow = true;
       this.root.add(m);
     }
-    const sign = new THREE.Mesh(
-      keep(new THREE.PlaneGeometry(9.6, 2.4)),
-      keep(
-        new THREE.MeshStandardMaterial({
-          map: signTexture(keep),
-          roughness: 0.5,
-          emissive: new THREE.Color("#3a0a10"),
-          side: THREE.DoubleSide,
-        }),
-      ),
-    );
-    sign.position.set(0, 8.2, ARCH_Z);
-    sign.rotation.y = Math.PI;
-    this.root.add(sign);
+    // Le panneau : deux faces dos à dos, chacune à l'endroit (une seule face vue des deux côtés se lisait à l'envers)
+    const signGeo = keep(new THREE.PlaneGeometry(9.6, 2.4));
+    const signMat = keep(new THREE.MeshStandardMaterial({ map: signTexture(keep), roughness: 0.5, emissive: new THREE.Color("#3a0a10") }));
+    for (const face of [0, Math.PI]) {
+      const sign = new THREE.Mesh(signGeo, signMat);
+      sign.position.set(0, 8.2, ARCH_Z + (face ? -0.03 : 0.03));
+      sign.rotation.y = face;
+      this.root.add(sign);
+    }
     world.stage.add(this.root);
   }
 
@@ -136,14 +132,17 @@ export class Arrival {
     return out;
   }
 
+  /**
+   * La grue de l'arrivée, sans jamais descendre dans les arbres : d'en haut le long du tapis rouge et de la file, puis de
+   * côté le portail et ceux qui passent dessous, puis de la cour à travers le portail, et la foule rangée qui fait face.
+   */
   camera(k: number): Shot {
     return path(
       [
-        shot(90, 46, 150, 0, 4, 20, 46),
-        shot(26, 12, START_Z + 14, 0, 2, START_Z - 10, 46),
-        shot(9, 4, ARCH_Z + 9, 0, 3.5, ARCH_Z - 2, 52),
-        shot(-3, 2.8, ARCH_Z - 4, 0, 4, ARCH_Z + 4, 58),
-        shot(0, 3.4, -4, 0, 1.8, 10, 50),
+        shot(30, 22, START_Z + 22, 0, 2, START_Z - 16, 48),
+        shot(17, 10, ARCH_Z + 22, 0, 3, ARCH_Z + 2, 50),
+        shot(7, 5, ARCH_Z - 9, 0, 4.5, ARCH_Z + 8, 54),
+        shot(0, 3.6, -5, 0, 1.9, 9, 50),
       ],
       k,
     );

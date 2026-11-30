@@ -40,12 +40,29 @@ export function between(a: Shot, b: Shot, k: number): Shot {
   return { pos: a.pos.clone().lerp(b.pos, e), look: a.look.clone().lerp(b.look, e), fov: a.fov + (b.fov - a.fov) * e };
 }
 
-/** Un mouvement de caméra en plusieurs plans, de 0 à 1 */
+/**
+ * Un mouvement de caméra en plusieurs plans, de 0 à 1 : une seule courbe qui passe par chaque plan (sans s'y arrêter,
+ * comme une grue), lente au départ et à l'arrivée. Avant, chaque tronçon freinait jusqu'à l'arrêt à chaque plan.
+ */
 export function path(shots: Shot[], k: number): Shot {
   const n = shots.length - 1;
-  const t = Math.max(0, Math.min(1, k)) * n;
+  if (n < 1) return shots[0]!;
+  const c = Math.max(0, Math.min(1, k));
+  const e = c * c * (3 - 2 * c);
+  const pos = new THREE.CatmullRomCurve3(
+    shots.map((s) => s.pos),
+    false,
+    "centripetal",
+  ).getPoint(e);
+  const look = new THREE.CatmullRomCurve3(
+    shots.map((s) => s.look),
+    false,
+    "centripetal",
+  ).getPoint(e);
+  const t = e * n;
   const i = Math.min(n - 1, Math.floor(t));
-  return between(shots[i]!, shots[i + 1]!, t - i);
+  const fov = shots[i]!.fov + (shots[i + 1]!.fov - shots[i]!.fov) * (t - i);
+  return { pos, look, fov };
 }
 
 export interface PointerInfo {

@@ -113,13 +113,14 @@ export interface Match {
   winner: string | null;
 }
 
-export const INTRO_MS = 12_000;
-export const SHORT_INTRO_MS = 4_500;
-export const REVEAL_MS = 8_500;
-export const SHORT_REVEAL_MS = 4_500;
-export const RESULTS_MS = 7_000;
-export const FF_MS = 9_000;
-export const PODIUM_MS = 15_000;
+// Les cinématiques, courtes : on veut jouer. Toutes se passent (le serveur attend que chacun ait passé).
+export const INTRO_MS = 7_500;
+export const SHORT_INTRO_MS = 3_500;
+export const REVEAL_MS = 6_000;
+export const SHORT_REVEAL_MS = 3_800;
+export const RESULTS_MS = 5_000;
+export const FF_MS = 6_000;
+export const PODIUM_MS = 9_000;
 /** On ne passe pas une cinématique avant ce temps (le temps de voir ce qu'on passe) */
 const MIN_SKIP_MS = 1_200;
 
@@ -587,7 +588,7 @@ function finish(m: Match, now: number) {
   }
   m.ranks = computeRanks(m);
   pushFx(m, now, "podium", { id: m.winner ?? undefined });
-  setPhase(m, "podium", now, m.cfg.only ? 6_000 : PODIUM_MS);
+  setPhase(m, "podium", now, m.cfg.only ? 4_500 : PODIUM_MS);
 }
 
 /**

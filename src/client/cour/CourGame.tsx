@@ -140,6 +140,9 @@ export function CourGame({
   const alive = m.cands.filter((c) => c.alive).length;
   const meCand = mySeat ? m.cands.find((c) => c.id === mySeat) : undefined;
   const lastRound = m.history[m.history.length - 1];
+  const rounds = m.program.filter((e) => e !== "polochons").length;
+  const epIndex = m.program.slice(0, m.round + 1).filter((e) => e !== "polochons").length;
+  const epLabel = ep === "polochons" ? "La finale" : rounds > 1 ? `Épreuve ${epIndex} sur ${rounds}` : "L'épreuve";
 
   return (
     <div className={`cg-game ${mySeat ? "" : "is-watching"}`}>
@@ -167,7 +170,7 @@ export function CourGame({
         </div>
         {info && phase !== "intro" && phase !== "ff" && !finished && (
           <div className="cg-epname" style={{ "--ep": info.color } as React.CSSProperties}>
-            <small>{ep === "polochons" ? "La finale" : `Épreuve ${hud?.index ?? 1} sur ${hud?.rounds ?? 1}`}</small>
+            <small>{epLabel}</small>
             <strong>{info.name}</strong>
           </div>
         )}
@@ -187,27 +190,27 @@ export function CourGame({
       {phase === "intro" && (
         <div className="cg-cine is-intro" key="intro">
           {chapter ? (
-            <>
-              <small>Campagne</small>
+            <div className="cg-lower is-story">
+              <small>Campagne · {COUR_NAME}</small>
               <strong>{chapter.title}</strong>
               {chapter.story.map((line, k) => (
-                <p key={k} style={{ animationDelay: `${0.8 + k * 2.4}s` }}>
+                <p key={k} style={{ animationDelay: `${0.5 + k * 1.3}s` }}>
                   {line}
                 </p>
               ))}
-              <p className="cg-rival" style={{ animationDelay: `${0.8 + chapter.story.length * 2.4}s` }}>
+              <p className="cg-rival" style={{ animationDelay: `${0.5 + chapter.story.length * 1.3}s` }}>
                 {chapter.rival}
               </p>
-            </>
+            </div>
           ) : (
-            <>
+            <div className="cg-card is-title">
               <small>Bienvenue sur l'île de Récré</small>
               <strong className="cg-logo">{COUR_NAME}</strong>
-              <p style={{ animationDelay: "1.5s" }}>
-                {m.cands.length} candidats, {m.program.filter((e) => e !== "polochons").length} épreuve{m.program.length > 2 ? "s" : ""}
-                {m.program.includes("polochons") ? ", une finale" : ""}… et une seule Cloche d'or.
+              <p>
+                {m.cands.length} candidats · {rounds} épreuve{rounds > 1 ? "s" : ""}
+                {m.program.includes("polochons") ? " et la finale" : ""} · une seule Cloche d'or
               </p>
-            </>
+            </div>
           )}
         </div>
       )}
@@ -217,73 +220,77 @@ export function CourGame({
           key={`reveal-${m.round}`}
           style={{ "--ep": info.color, "--ep-dark": info.dark } as React.CSSProperties}
         >
-          <small>{ep === "polochons" ? "La finale" : `Épreuve ${hud?.index ?? 1}`}</small>
-          <strong>{info.name}</strong>
-          <em>{info.tagline}</em>
-          <ul>
-            {info.rules.map((r, k) => (
-              <li key={k} style={{ animationDelay: `${1.2 + k * 1.3}s` }}>
-                {r}
-              </li>
+          <div className="cg-card">
+            <small>{epLabel}</small>
+            <strong>{info.name}</strong>
+            <em>{info.tagline}</em>
+          </div>
+          <div className="cg-lower">
+            {info.rules.slice(0, 2).map((r, k) => (
+              <p key={k}>{r}</p>
             ))}
-          </ul>
-          <p className="cg-controls-hint" style={{ animationDelay: `${1.2 + info.rules.length * 1.3}s` }}>
-            {info.controls}
-          </p>
+            <p className="cg-controls-hint">{info.controls}</p>
+          </div>
         </div>
       )}
       {phase === "results" && lastRound && (
         <div className="cg-cine is-results" key={`results-${m.round}`}>
-          <strong>
-            {lastRound.out.length === 0
-              ? "Personne n'est tombé !"
-              : `${lastRound.out.length} candidat${lastRound.out.length > 1 ? "s" : ""} éliminé${lastRound.out.length > 1 ? "s" : ""}`}
-          </strong>
-          <p>
-            Il en reste <b className="num">{alive}</b>
-            {lastRound.saved.length ? ` · ${lastRound.saved.length} repêché${lastRound.saved.length > 1 ? "s" : ""}` : ""}
-            {lastRound.cut.length ? ` · le jury en a écarté ${lastRound.cut.length}` : ""}
-          </p>
-          <div className="cg-faces">
-            {lastRound.out.slice(0, 18).map((id) => {
-              const c = roster.find((r) => r.id === id);
-              const cand = m.cands.find((x) => x.id === id);
-              return (
-                <span
-                  key={id}
-                  className={`cg-face ${id === mySeat ? "is-me" : ""} ${c?.userId ? "is-human" : ""}`}
-                  title={`${c?.name ?? "?"}, ${OUT_WORDS[cand?.outHow ?? ""] ?? ""}`}
-                >
-                  {c && <Avatar avatar={c.avatar} size={38} />}
-                  <small>{nameOf(id)}</small>
-                </span>
-              );
-            })}
+          <div className="cg-card">
+            <strong>
+              {lastRound.out.length === 0
+                ? "Personne n'est tombé !"
+                : `${lastRound.out.length} candidat${lastRound.out.length > 1 ? "s" : ""} éliminé${lastRound.out.length > 1 ? "s" : ""}`}
+            </strong>
+            <p>
+              Il en reste <b className="num">{alive}</b>
+              {lastRound.saved.length ? ` · ${lastRound.saved.length} repêché${lastRound.saved.length > 1 ? "s" : ""}` : ""}
+              {lastRound.cut.length ? ` · le jury en a écarté ${lastRound.cut.length}` : ""}
+            </p>
+            <div className="cg-faces">
+              {lastRound.out.slice(0, 18).map((id) => {
+                const c = roster.find((r) => r.id === id);
+                const cand = m.cands.find((x) => x.id === id);
+                return (
+                  <span
+                    key={id}
+                    className={`cg-face ${id === mySeat ? "is-me" : ""} ${c?.userId ? "is-human" : ""}`}
+                    title={`${c?.name ?? "?"}, ${OUT_WORDS[cand?.outHow ?? ""] ?? ""}`}
+                  >
+                    {c && <Avatar avatar={c.avatar} size={38} />}
+                    <small>{nameOf(id)}</small>
+                  </span>
+                );
+              })}
+            </div>
+            {meCand && !meCand.alive && meCand.outRound === m.round && (
+              <p className="cg-me-out">Tu es {OUT_WORDS[meCand.outHow ?? ""] ?? "éliminé"} ! Tu regardes la suite depuis les gradins.</p>
+            )}
           </div>
-          {meCand && !meCand.alive && meCand.outRound === m.round && (
-            <p className="cg-me-out">Tu es {OUT_WORDS[meCand.outHow ?? ""] ?? "éliminé"} ! Tu regardes la suite depuis les gradins.</p>
-          )}
         </div>
       )}
       {phase === "ff" && (
         <div className="cg-cine is-ff" key="ff">
-          <small>Plus aucun vrai joueur en lice</small>
-          <strong>La suite en accéléré</strong>
-          <ul>
-            {m.history
-              .filter((h) => h.fast)
-              .map((h, k) => (
-                <li key={k} style={{ animationDelay: `${0.6 + k * 1.1}s` }}>
-                  {EPREUVE_INFO[h.ep].name} : {h.count} → {h.count - h.out.length}
-                </li>
-              ))}
-          </ul>
+          <div className="cg-card">
+            <small>Plus aucun vrai joueur en lice</small>
+            <strong>La suite en accéléré</strong>
+            <ul>
+              {m.history
+                .filter((h) => h.fast)
+                .map((h, k) => (
+                  <li key={k} style={{ animationDelay: `${0.6 + k * 1.1}s` }}>
+                    {EPREUVE_INFO[h.ep].name} : {h.count} → {h.count - h.out.length}
+                  </li>
+                ))}
+            </ul>
+          </div>
         </div>
       )}
       {(phase === "podium" || finished) && m.winner && !m.cfg.only && (
         <div className="cg-cine is-podium" key="podium">
-          <small>La Cloche d'or est à</small>
-          <strong>{nameOf(m.winner)} !</strong>
+          <div className="cg-card">
+            <small>La Cloche d'or est à</small>
+            <strong>{nameOf(m.winner)} !</strong>
+          </div>
         </div>
       )}
 
