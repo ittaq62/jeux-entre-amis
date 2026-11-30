@@ -176,6 +176,15 @@ export function CourGame({
         )}
         <div className="cg-top-right">
           <SoundButton className="btn btn-sm btn-ghost cg-icon-btn" />
+          {/* Les règles, à portée de main pendant toute la partie (l'épreuve en cours en premier) */}
+          <button
+            className="btn btn-sm btn-ghost cg-icon-btn cg-rules-btn"
+            onClick={() => setHelp(true)}
+            aria-label="Les règles"
+            title="Les règles"
+          >
+            ?
+          </button>
           <button className="btn btn-sm btn-ghost cg-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
             {unread > 0 && <span className="cg-unread">{unread}</span>}

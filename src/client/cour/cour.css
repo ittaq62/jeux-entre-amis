@@ -51,6 +51,13 @@
   border-radius: 12px;
 }
 
+.cg-rules-btn {
+  min-width: 36px;
+  font-family: var(--font-title);
+  font-size: 18px;
+  line-height: 1;
+}
+
 .cg-unread {
   position: absolute;
   top: -4px;
@@ -1001,27 +1008,36 @@
   background: rgba(10, 18, 40, 0.5);
 }
 
+/* Les règles pendant la partie : le panneau du site (vert nuit), donc du texte clair (il était presque noir) */
 .cg-help {
   width: min(640px, 100%);
   max-height: calc(100% - 20px);
   overflow: auto;
-  color: var(--ink, #1d1a16);
+  color: var(--text);
 }
 
 .cg-howto section {
-  padding: 6px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 8px 0;
+  border-top: 1px solid rgba(226, 189, 110, 0.16);
 }
 
 .cg-howto section.is-focus {
-  background: rgba(255, 216, 74, 0.18);
-  border-radius: 10px;
-  padding: 6px 10px;
+  background: rgba(255, 216, 74, 0.1);
+  border: 1px solid rgba(255, 216, 74, 0.35);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
 }
 
 .cg-howto h3 {
-  margin: 4px 0;
-  font-family: var(--font-title, Impact);
+  margin: 2px 0 4px;
+  font-family: var(--font-title);
+  font-weight: 400;
+}
+
+.cg-howto p {
+  margin: 0 0 4px;
+  line-height: 1.45;
 }
 
 /* Le maillot, au salon */

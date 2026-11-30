@@ -15,7 +15,7 @@ export function HowToPlay({ focus = null }: { focus?: EpreuveId | null }) {
         const e = EPREUVE_INFO[id];
         return (
           <section key={id} className={id === focus ? "is-focus" : ""}>
-            <h3 style={{ color: e.dark }}>{e.name}</h3>
+            <h3 style={{ color: e.color }}>{e.name}</h3>
             <p>{e.rules.join(" ")}</p>
             <p className="hint">{e.controls}</p>
           </section>
