@@ -219,7 +219,7 @@ function TourDraw({ games, pick, players, onDone }: { games: GameId[]; pick: Gam
     const timers = steps.map(({ at, pos }) =>
       setTimeout(() => {
         setLit(pos);
-        play("tick", { volume: 0.16 });
+        play("tourTick", { volume: 0.16 });
       }, at),
     );
     timers.push(

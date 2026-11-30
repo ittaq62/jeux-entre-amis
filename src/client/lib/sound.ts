@@ -62,6 +62,7 @@ export type SoundName =
   | "brickGo"
   | "brickMusic"
   | "tourShake"
+  | "tourTick"
   | "tourThrow"
   | "tourReveal"
   | "tourFlip"
@@ -198,6 +199,8 @@ const FILES: Record<SoundName, string[]> = {
   brickMusic: ["bricks-music.mp3"],
   // La tournée : des dés, des jetons et des cartes, des jingles, les applaudissements et la musique d'entracte
   tourShake: ["tour-shake.mp3"],
+  // Le tirage garde son petit clic sec d'origine : le tic du chrono, plus long et accordé, s'entendait par-dessus les dés
+  tourTick: ["tour-tick.mp3"],
   tourThrow: ["tour-throw.mp3"],
   tourReveal: ["tour-reveal.mp3"],
   tourFlip: ["tour-flip.mp3"],
@@ -408,6 +411,7 @@ export const BOLIDES_SOUNDS: SoundName[] = [
 
 export const TOUR_SOUNDS: SoundName[] = [
   "tourShake",
+  "tourTick",
   "tourThrow",
   "tourReveal",
   "tourFlip",
@@ -476,6 +480,7 @@ const VOLUME: Partial<Record<SoundName, number>> = {
   brickGo: 0.55,
   brickMusic: 0.22,
   tourShake: 0.45,
+  tourTick: 0.4,
   tourThrow: 0.5,
   tourReveal: 0.55,
   tourFlip: 0.5,
