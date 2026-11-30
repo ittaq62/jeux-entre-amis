@@ -1,4 +1,4 @@
-// Les commandes de chaque épreuve, par-dessus la scène : le bouton qu'on garde appuyé pour courir, les boîtes du Sablé,
+// Les commandes de chaque épreuve, par-dessus la scène : la manette pour se déplacer, les boîtes du Sablé,
 // le « hisse ! » de la corde, les numéros et les deux nénuphars, « Assis ! », la manette de l'épervier, les quatre gestes
 // des polochons. Elles lisent ce que l'épreuve affiche (l'état « hud » de la scène) et appellent la scène, qui envoie.
 
@@ -50,35 +50,56 @@ export function Controls({ hud, rt, roster, serverNow }: { hud: HudState; rt: Co
   }
 }
 
-/** Un gros bouton qu'on garde appuyé (au doigt comme à la souris) */
-function HoldButton({
-  label,
-  sub,
-  on,
-  onChange,
-  className = "",
-}: {
-  label: string;
-  sub?: string;
-  on: boolean;
-  onChange: (v: boolean) => void;
-  className?: string;
-}) {
-  const down = (e: RPointerEvent) => {
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    onChange(true);
+/** Au doigt (un écran tactile) plutôt qu'au clavier */
+const coarse = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
+/**
+ * La manette au doigt : un rond, et un bouton qui suit le pouce (jusqu'au bord) ; x vers la droite, y vers le haut,
+ * de -1 à 1. Lâchée, elle revient au centre (on s'arrête).
+ */
+function Stick({ onMove, label, className = "" }: { onMove: (x: number, y: number) => void; label?: string; className?: string }) {
+  const pad = useRef<HTMLDivElement>(null);
+  const [knob, setKnob] = useState<[number, number]>([0, 0]);
+  const drag = useRef<number | null>(null);
+  const move = (e: RPointerEvent) => {
+    if (drag.current !== e.pointerId || !pad.current) return;
+    const r = pad.current.getBoundingClientRect();
+    const R = r.width / 2;
+    let x = (e.clientX - (r.left + R)) / R;
+    let y = (e.clientY - (r.top + R)) / R;
+    const l = Math.hypot(x, y);
+    if (l > 1) {
+      x /= l;
+      y /= l;
+    }
+    // Un petit point mort au centre : le pouce posé ne fait pas bouger
+    const k = l < 0.16 ? 0 : 1;
+    setKnob([x, y]);
+    onMove(x * k, -y * k);
+  };
+  const end = () => {
+    drag.current = null;
+    setKnob([0, 0]);
+    onMove(0, 0);
   };
   return (
-    <button
-      className={`cg-big ${on ? "is-on" : ""} ${className}`}
-      onPointerDown={down}
-      onPointerUp={() => onChange(false)}
-      onPointerCancel={() => onChange(false)}
+    <div
+      ref={pad}
+      className={`cg-stick ${className}`}
+      onPointerDown={(e) => {
+        drag.current = e.pointerId;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        move(e);
+      }}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
       onContextMenu={(e) => e.preventDefault()}
+      aria-label={label}
     >
-      <strong>{label}</strong>
-      {sub && <small>{sub}</small>}
-    </button>
+      <b style={{ transform: `translate(${knob[0] * 50}%, ${knob[1] * 50}%)` }} />
+      {label && <small>{label}</small>}
+    </div>
   );
 }
 
@@ -86,6 +107,12 @@ function SoleilControls({ s, stage }: { s: H; stage: SoleilStage }) {
   const watching = Boolean(s.watching);
   const head = String(s.head ?? "");
   const st = num(s.st);
+  const [touch] = useState(coarse);
+  // Le rappel des touches s'en va dès qu'on a bougé une fois
+  const [moved, setMoved] = useState(false);
+  useEffect(() => {
+    if (s.running) setMoved(true);
+  }, [s.running]);
   if (st === 1) return <div className="cg-status is-good">Arrivé ! Regarde les autres…</div>;
   const others = (s.others as number[] | undefined) ?? [];
   return (
@@ -94,23 +121,28 @@ function SoleilControls({ s, stage }: { s: H; stage: SoleilStage }) {
         {watching
           ? "Il regarde ! Plus un geste…"
           : head === "dos"
-            ? "Il chante… cours !"
-            : head === "tourne"
-              ? "Il se retourne !"
-              : "Prêts…"}
+            ? "Il chante… avance !"
+            : head === "tourne" || head === "regarde"
+              ? "Il se retourne ! Stop !"
+              : String(s.stage) === "pret"
+                ? "Prêts…"
+                : "Il va chanter…"}
       </div>
       <div className="cg-track" aria-hidden>
         {others.map((d, k) => (d < 0 ? null : <i key={k} style={{ left: `${d * 100}%` }} />))}
         <b style={{ left: `${num(s.dist) * 100}%` }} />
         <em>Arrivée</em>
       </div>
-      <HoldButton
-        label="Courir"
-        sub="garde le doigt appuyé"
-        on={Boolean(s.running)}
-        onChange={(v) => stage.setRun(v)}
-        className={watching ? "is-danger" : ""}
-      />
+      {touch ? (
+        <Stick onMove={(x, y) => stage.move(x, y)} label="avance" className={watching ? "is-danger" : ""} />
+      ) : moved ? null : (
+        <p className="cg-keys-hint">
+          <kbd>Z</kbd>
+          <kbd>Q</kbd>
+          <kbd>S</kbd>
+          <kbd>D</kbd> ou les flèches pour te déplacer · lâche tout pour t'arrêter (attention à l'élan)
+        </p>
+      )}
     </>
   );
 }
@@ -324,28 +356,6 @@ function MarelleControls({ s }: { s: H }) {
 }
 
 function EpervierControls({ s, stage }: { s: H; stage: EpervierStage }) {
-  const pad = useRef<HTMLDivElement>(null);
-  const [knob, setKnob] = useState<[number, number]>([0, 0]);
-  const drag = useRef<number | null>(null);
-  const move = (e: RPointerEvent) => {
-    if (drag.current !== e.pointerId || !pad.current) return;
-    const r = pad.current.getBoundingClientRect();
-    const R = r.width / 2;
-    let x = (e.clientX - (r.left + R)) / R;
-    let y = (e.clientY - (r.top + R)) / R;
-    const l = Math.hypot(x, y);
-    if (l > 1) {
-      x /= l;
-      y /= l;
-    }
-    setKnob([x, y]);
-    stage.move(x, -y);
-  };
-  const end = () => {
-    drag.current = null;
-    setKnob([0, 0]);
-    stage.move(0, 0);
-  };
   if (s.caught) return <div className="cg-status is-danger">Attrapé ! Tu deviendras épervier à la prochaine traversée.</div>;
   const hawk = s.role === "h";
   return (
@@ -357,20 +367,7 @@ function EpervierControls({ s, stage }: { s: H; stage: EpervierStage }) {
             ? `Traverse ! ${num(s.left)} s`
             : `Traversée ${num(s.crossing) + 1}, attends le sifflet…`}
       </div>
-      <div
-        ref={pad}
-        className="cg-stick"
-        onPointerDown={(e) => {
-          drag.current = e.pointerId;
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
-          move(e);
-        }}
-        onPointerMove={move}
-        onPointerUp={end}
-        onPointerCancel={end}
-      >
-        <b style={{ transform: `translate(${knob[0] * 50}%, ${knob[1] * 50}%)` }} />
-      </div>
+      <Stick onMove={(x, y) => stage.move(x, y)} />
       <button
         className={`cg-dash ${num(s.dashIn) > 0 ? "is-wait" : ""}`}
         onPointerDown={() => stage.dash()}

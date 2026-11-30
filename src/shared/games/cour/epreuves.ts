@@ -45,11 +45,11 @@ export const EPREUVE_INFO: Record<EpreuveId, EpreuveInfo> = {
     name: "1, 2, 3, Tournesol !",
     tagline: "Le grand tournesol a l'œil",
     rules: [
-      "Le tournesol chante le dos tourné : avance !",
+      "Le tournesol chante le dos tourné : avance, faufile-toi entre les autres !",
       "Quand il se retourne, plus un geste : qui bouge encore est repeint de la tête aux pieds.",
       "Franchis la ligne d'arrivée avant la fin du chrono.",
     ],
-    controls: "Garde le doigt appuyé (ou la barre d'espace) pour courir, lâche pour t'arrêter. Attention à l'élan !",
+    controls: "ZQSD ou les flèches (au doigt, la manette) pour te déplacer ; lâche tout pour t'arrêter. Attention à l'élan !",
     out: "repeint",
     min: 2,
     elastic: false,

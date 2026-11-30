@@ -58,7 +58,7 @@ import {
   type PolAction,
   type PolochonsState,
 } from "./ep/polochons.ts";
-import { soleilInput, soleilOver, soleilPerf, soleilStart, soleilTick, soleilView, type SoleilState } from "./ep/soleil.ts";
+import { soleilInput, soleilMove, soleilOver, soleilPerf, soleilStart, soleilTick, soleilView, type SoleilState } from "./ep/soleil.ts";
 
 export type EpState =
   SoleilState | BiscuitState | CordeState | NenupharsState | ChaisesState | BillesState | MarelleState | EpervierState | PolochonsState;
@@ -421,6 +421,7 @@ export function matchInput(m: Match, id: string, input: EpInput, now: number, ho
       break;
     case "move":
       if (s.kind === "epervier") epervierMove(s, id, Number(input.x), Number(input.z));
+      else if (s.kind === "soleil") soleilMove(s, id, Number(input.x), Number(input.z));
       break;
     case "dash":
       if (s.kind === "epervier") epervierDash(s, id, ctx);

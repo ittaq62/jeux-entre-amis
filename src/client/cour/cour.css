@@ -549,7 +549,7 @@
 .cg-track {
   position: absolute;
   left: 50%;
-  bottom: calc(118px + var(--safe-bottom, 0px));
+  top: calc(116px + var(--safe-top, 0px));
   transform: translateX(-50%);
   width: min(420px, 80vw);
   height: 10px;
@@ -807,6 +807,54 @@
   background: rgba(20, 30, 60, 0.45);
   border: 3px solid rgba(255, 255, 255, 0.5);
   touch-action: none;
+}
+
+.cg-stick.is-danger {
+  border-color: rgba(255, 90, 110, 0.85);
+  box-shadow: 0 0 0 4px rgba(255, 90, 110, 0.25);
+}
+
+.cg-stick small {
+  position: absolute;
+  left: 50%;
+  bottom: -22px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+/* Au clavier : le rappel des touches, en bas */
+.cg-keys-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18px + var(--safe-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(10, 30, 23, 0.78);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.cg-keys-hint kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-right: 3px;
+  border-radius: 6px;
+  border: 1px solid rgba(226, 189, 110, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-text);
+  font-weight: 700;
+  font-size: 13px;
 }
 
 .cg-stick b {

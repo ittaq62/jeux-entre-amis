@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import type { SoleilView } from "../../../../shared/games/cour/ep/soleil.ts";
-import { SOLEIL_ACC, SOLEIL_DEC, SOLEIL_GRACE, SOLEIL_LEN, SOLEIL_VMAX } from "../../../../shared/games/cour/ep/soleil.ts";
+import { SOLEIL_ACC, SOLEIL_DEC, SOLEIL_GRACE, SOLEIL_HALF_W, SOLEIL_LEN, SOLEIL_VMAX } from "../../../../shared/games/cour/ep/soleil.ts";
 import type { EpView, MatchView } from "../../../../shared/games/cour/match.ts";
 import type { ActorTarget } from "../crowd.ts";
 import { Batch } from "../world.ts";
@@ -113,8 +113,14 @@ export class SoleilStage implements Stage {
   private ballGeo: THREE.SphereGeometry;
   private ballMat: THREE.MeshStandardMaterial;
   private headYaw = Math.PI * 2;
-  /** Ma course prédite */
-  private my = { z: 0, v: 0, run: false, set: false };
+  /** Ma course prédite (le serveur suit) : où je suis, ma vitesse, où je veux aller */
+  private my = { x: 0, z: 0, vx: 0, vz: 0, ix: 0, iz: 0, set: false, face: 0 };
+  /** Les touches tenues (ZQSD, WASD, flèches) et la manette au doigt (de -1 à 1 ; y vers le haut de l'écran) */
+  private keys = new Set<string>();
+  private stick = { x: 0, y: 0 };
+  private sent = { x: 0, z: 0, at: 0 };
+  /** D'où venait chacun à l'image d'avant (pour le tourner dans le sens où il va) */
+  private heading = new Map<string, { x: number; z: number; face: number }>();
   private stands: [number, number, number][] = [];
 
   constructor(private ctx: StageCtx) {
@@ -237,11 +243,39 @@ export class SoleilStage implements Stage {
     (this.face.material as THREE.MeshStandardMaterial).needsUpdate = true;
   }
 
-  /** Mon doigt sur « courir » : on le prédit tout de suite, le serveur suit */
-  setRun(on: boolean) {
-    if (this.my.run === on) return;
-    this.my.run = on;
-    this.ctx.send({ k: "run", on });
+  /** La manette au doigt : x vers la droite de l'écran, y vers le haut (de -1 à 1) */
+  move(x: number, y: number) {
+    this.stick = { x, y };
+    this.steer();
+  }
+
+  /** Ce que je veux faire, des touches et de la manette ; envoyé quand ça change (au plus vite toutes les 70 ms) */
+  private steer(force = false) {
+    const k = this.keys;
+    const kx = (k.has("ArrowRight") || k.has("KeyD") ? 1 : 0) - (k.has("ArrowLeft") || k.has("KeyA") || k.has("KeyQ") ? 1 : 0);
+    const ky = (k.has("ArrowUp") || k.has("KeyW") || k.has("KeyZ") ? 1 : 0) - (k.has("ArrowDown") || k.has("KeyS") ? 1 : 0);
+    let sx = kx || this.stick.x;
+    let sy = ky || this.stick.y;
+    const l = Math.hypot(sx, sy);
+    if (l > 1) {
+      sx /= l;
+      sy /= l;
+    }
+    // La caméra regarde vers +z : la droite de l'écran, c'est −x dans la cour
+    this.my.ix = -sx;
+    this.my.iz = sy;
+    const now = performance.now();
+    const changed = Math.abs(this.my.ix - this.sent.x) > 0.04 || Math.abs(this.my.iz - this.sent.z) > 0.04;
+    const stop = this.my.ix === 0 && this.my.iz === 0;
+    if (!changed && !force) return;
+    if (!stop && !force && now - this.sent.at < 70) return;
+    this.sent = { x: this.my.ix, z: this.my.iz, at: now };
+    this.ctx.send({ k: "move", x: Math.round(this.my.ix * 100) / 100, z: Math.round(this.my.iz * 100) / 100 });
+  }
+
+  /** Je veux bouger */
+  private get moving() {
+    return this.my.ix !== 0 || this.my.iz !== 0;
   }
 
   frame(ev: EpView, m: MatchView, now: number, dt: number): Map<string, ActorTarget> {
@@ -262,21 +296,40 @@ export class SoleilStage implements Stage {
     const sway = v.head === "dos" ? Math.sin(now / 260) * 0.08 : 0;
     this.head.rotation.set(0.12 + (v.head === "regarde" ? -0.12 : 0), this.headYaw + sway, sway * 0.5);
     this.setFace(v.head === "regarde" && now >= v.headAt + SOLEIL_GRACE * 1000 ? "regarde" : v.stage === "fin" ? "content" : "doux");
-    // Ma course prédite
+    // Ma course prédite : la même mécanique que le serveur, tout de suite à l'écran
     const meIdx = this.ctx.me ? v.ids.indexOf(this.ctx.me) : -1;
     if (meIdx >= 0) {
-      const srvZ = v.z[meIdx]!;
+      // Une petite relance de ce que je veux, si un message s'est perdu (le serveur ne bouge pas sans moi)
+      if (this.moving && performance.now() - this.sent.at > 600) this.steer(true);
+      const sx = v.x[meIdx]!;
+      const sz = v.z[meIdx]!;
       if (!this.my.set || v.st[meIdx] !== 0) {
-        this.my.z = srvZ;
-        this.my.v = v.v[meIdx]!;
+        this.my.x = sx;
+        this.my.z = sz;
+        this.my.vx = 0;
+        this.my.vz = 0;
         this.my.set = true;
       } else {
         const step = Math.min(0.1, dt);
-        const v0 = this.my.v;
-        this.my.v = this.my.run ? Math.min(SOLEIL_VMAX, v0 + SOLEIL_ACC * step) : Math.max(0, v0 - SOLEIL_DEC * step);
-        this.my.z += ((v0 + this.my.v) / 2) * step;
-        // On rejoint doucement le serveur (qui a reçu le doigt un peu plus tard)
-        this.my.z += (srvZ + v.v[meIdx]! * 0.08 - this.my.z) * Math.min(1, dt * 2.5);
+        const tx = this.my.ix * SOLEIL_VMAX;
+        const tz = this.my.iz * SOLEIL_VMAX;
+        const dvx = tx - this.my.vx;
+        const dvz = tz - this.my.vz;
+        const d = Math.hypot(dvx, dvz);
+        const lim = (this.moving ? SOLEIL_ACC : SOLEIL_DEC) * step;
+        if (d <= lim) {
+          this.my.vx = tx;
+          this.my.vz = tz;
+        } else {
+          this.my.vx += (dvx / d) * lim;
+          this.my.vz += (dvz / d) * lim;
+        }
+        this.my.x = clamp(this.my.x + this.my.vx * step, -SOLEIL_HALF_W, SOLEIL_HALF_W);
+        this.my.z += this.my.vz * step;
+        // On rejoint doucement le serveur (qui a reçu le geste un peu plus tard, et qui sait qui me bouscule)
+        const k = Math.min(1, dt * 2.5);
+        this.my.x += (sx - this.my.x) * k;
+        this.my.z += (sz + v.v[meIdx]! * 0.06 * Math.sign(this.my.vz) - this.my.z) * k;
       }
     }
     // Les éliminés d'avant dans les gradins
@@ -296,19 +349,26 @@ export class SoleilStage implements Stage {
       const st = v.st[i]!;
       const mine = i === meIdx;
       let z = mine ? this.my.z : v.z[i]!;
-      const speed = mine ? this.my.v : v.v[i]!;
+      const x = mine ? this.my.x : v.x[i]!;
+      const speed = mine ? Math.hypot(this.my.vx, this.my.vz) : v.v[i]!;
+      // Il regarde où il va ; immobile, il garde son cap (au départ, vers le tournesol)
+      const was = this.heading.get(id) ?? { x, z, face: 0 };
+      const mx = mine ? this.my.vx : (x - was.x) / Math.max(0.016, dt);
+      const mz = mine ? this.my.vz : (z - was.z) / Math.max(0.016, dt);
+      const face = Math.hypot(mx, mz) > 0.6 ? Math.atan2(mx, mz) : was.face;
+      this.heading.set(id, { x, z, face });
       if (st === 1) {
         // Arrivé : il file un peu plus loin, et fête ça
         z = Math.max(z, SOLEIL_LEN + 1.2 + ((i * 37) % 5) * 0.4);
-        out.set(id, { x: v.x[i]!, z, face: 0, act: t - (v.fin[i] ?? 0) < 4 ? "celebrate" : "idle", stiff: 4 });
+        out.set(id, { x, z, face: 0, act: t - (v.fin[i] ?? 0) < 4 ? "celebrate" : "idle", stiff: 4 });
         return;
       }
       if (st === 2) {
-        out.set(id, { x: v.x[i]!, z: Math.min(z, SOLEIL_LEN - 0.5), face: 0, act: "lie", stiff: 6 });
+        out.set(id, { x, z: Math.min(z, SOLEIL_LEN - 0.5), face, act: "lie", stiff: 6 });
         return;
       }
       const act = speed > 0.5 ? "run" : speed > 0.06 ? "walk" : v.head === "regarde" || v.head === "tourne" ? "freeze" : "idle";
-      out.set(id, { x: v.x[i]!, z, face: 0, act, speed, stiff: mine ? 30 : 14 });
+      out.set(id, { x, z, face, act, speed, stiff: mine ? 30 : 14 });
     });
     // Les boules de peinture en vol
     for (const s of this.splats) {
@@ -345,7 +405,7 @@ export class SoleilStage implements Stage {
       dist: i >= 0 ? clamp(this.my.z / SOLEIL_LEN, 0, 1) : null,
       st: i >= 0 ? v.st[i] : null,
       others: v.z.map((z, k) => (v.st[k] === 2 ? -1 : clamp(z / SOLEIL_LEN, 0, 1))),
-      running: this.my.run,
+      running: this.moving,
     };
   }
 
@@ -369,7 +429,9 @@ export class SoleilStage implements Stage {
   }
 
   key(code: string, down: boolean) {
-    if (code === "Space" || code === "ArrowUp" || code === "KeyW" || code === "KeyZ") this.setRun(down);
+    if (down) this.keys.add(code);
+    else this.keys.delete(code);
+    this.steer();
   }
 
   camera(ev: EpView | null, m: MatchView, now: number): Shot {
@@ -377,7 +439,7 @@ export class SoleilStage implements Stage {
     const i = v && this.ctx.me ? v.ids.indexOf(this.ctx.me) : -1;
     if (v && i >= 0 && v.st[i] === 0) {
       // Derrière moi, à hauteur d'épaule, le tournesol au bout de l'allée
-      const x = v.x[i]!;
+      const x = this.my.x;
       const z = this.my.z;
       const tense = v.head === "regarde" ? 1 : 0;
       return shot(x * 0.7, 2.6 - tense * 0.3, z - 6.2 + tense * 0.6, x * 0.3, 2.4 + tense * 1.2, z + 14, 52 - tense * 6, { ease: 1.6 });
