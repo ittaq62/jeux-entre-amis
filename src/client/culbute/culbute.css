@@ -922,6 +922,16 @@ html:has(.cb-fight) body {
   overflow: auto;
 }
 
+/* Les règles du combat en cours, en tête de l'aide */
+.cb-help-rules {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
 /* La feuille de fin */
 .cb-over {
   position: absolute;

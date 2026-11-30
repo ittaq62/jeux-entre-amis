@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { AVATAR_BACKGROUNDS } from "../../shared/avatar.ts";
 import { avatarPalette, HABITUES, PALETTES } from "../../shared/games/culbute/fighters.ts";
-import type { FightEvent, HazardKind } from "../../shared/games/culbute/model.ts";
+import { ARENAS, type ArenaId } from "../../shared/games/culbute/arenas.ts";
+import type { FightEvent, FightSettings, HazardKind } from "../../shared/games/culbute/model.ts";
 import type { CulbuteClientMessage, CulbuteRoomView } from "../../shared/games/culbute/net.ts";
 import { MODE_NAMES, type CulbuteConfig, type CulbuteView } from "../../shared/games/culbute/view.ts";
 import { TOUR_TEAM_COLORS } from "../../shared/tour.ts";
@@ -55,6 +56,27 @@ const SOUNDS: SoundName[] = [
   "tourApplause",
   "bolidesSpring",
 ];
+
+/** Les règles du combat en cours, en une phrase (l'aide les rappelle, pendant le combat aussi) */
+function rulesLine(c: FightSettings, arena: string): string {
+  const mode =
+    c.mode === "vies"
+      ? `Aux vies : ${c.stocks} vie${c.stocks > 1 ? "s" : ""} chacun, le dernier encore en jeu gagne`
+      : c.mode === "temps"
+        ? `Au temps : ${c.minutes} minutes, un point par adversaire sorti, un de moins à chaque chute`
+        : "Mort subite : une seule vie, et tout le monde commence à 100 %";
+  const items = c.items === "aucun" ? "sans objets" : c.items === "beaucoup" ? "beaucoup d'objets" : "quelques objets";
+  return [
+    mode,
+    ARENAS[arena as ArenaId]?.name ?? null,
+    items,
+    c.events !== false ? "la vie de l'arène" : null,
+    c.teams ? (c.friendlyFire ? "en équipes, coups entre coéquipiers" : "en équipes") : null,
+    c.lune ? "sur la lune" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /** Le dessin de chaque combattant, d'après les sièges de la table */
 /** Les règles du combat, pour un signalement : « Culbute, aux vies (3) » */
@@ -522,6 +544,15 @@ export function CulbuteFight({
             <Icon name="chat" size={18} />
             {unread > 0 && <span className="cb-unread">{unread}</span>}
           </button>
+          {/* Les règles et les commandes, d'un geste, même en plein combat (aussi dans le menu) */}
+          <button
+            className="btn btn-sm btn-ghost cb-icon-btn"
+            onClick={() => (setHelp(true), setMenu(false))}
+            aria-label="Comment jouer et les règles du combat"
+            title="Comment jouer"
+          >
+            <Icon name="info" size={18} />
+          </button>
           <button className="btn btn-sm btn-ghost cb-icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu}>
             <Icon name="menu" size={18} />
           </button>
@@ -666,6 +697,9 @@ export function CulbuteFight({
         <div className="cb-help-backdrop" onClick={() => setHelp(false)}>
           <div className="panel panel-pad cb-help" onClick={(e) => e.stopPropagation()}>
             <h2>Comment jouer</h2>
+            <p className="cb-help-rules">
+              <strong>Ce combat</strong> · {rulesLine(view.config, view.arena)}
+            </p>
             <HowToPlay settings={settings} />
             <button className="btn btn-primary" onClick={() => setHelp(false)}>
               Compris
