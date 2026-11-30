@@ -1,13 +1,24 @@
-// Une table de tournée enchaîne plusieurs combats, des manches : à chaque manche, chacun gagne des points selon sa
-// place (le barème de la tournée), et c'est le total qui fait le classement envoyé à la tournée. Les sorties
-// départagent, puis la place à la dernière manche jouée. En équipes, les coéquipiers partagent la place de leur équipe.
+// Une table de tournée peut enchaîner plusieurs combats, des manches (en mort subite ; aux vies et au temps, un seul, voir
+// seriesRounds) : à chaque manche, chacun gagne des points selon sa place (le barème de la tournée), et c'est le total
+// qui fait le classement envoyé à la tournée. Les sorties départagent, puis la place à la dernière manche jouée. En
+// équipes, les coéquipiers partagent la place de leur équipe.
 
 import { ARENA_IDS, type ArenaId } from "./arenas.ts";
 import type { Fight, Fighter } from "./model.ts";
 import type { CulbuteConfig, CulbuteRecordStats } from "./view.ts";
 
-/** Trois combats d'affilée : de quoi tenir la comparaison avec les autres jeux de la tournée */
+/** Trois combats d'affilée (la mort subite d'une tournée) */
 export const SERIES_ROUNDS = 3;
+
+/**
+ * Combien de combats enchaîne une table de tournée. Aux vies comme au temps, un seul : un combat dure déjà trois minutes
+ * environ (mesuré entre bots : de 165 à 180 s en moyenne, à 2, 3 ou 4 combattants), autant que les trois trous du
+ * minigolf ou les trois frames du bowling ; trois d'affilée faisaient près de dix minutes, beaucoup trop long. En mort
+ * subite, trois : un combat ne dure qu'une vingtaine de secondes, et un seul laisserait tout au hasard du premier coup.
+ */
+export function seriesRounds(cfg: Pick<CulbuteConfig, "mode">): number {
+  return cfg.mode === "subite" ? SERIES_ROUNDS : 1;
+}
 /** Le temps de regarder les scores entre deux manches */
 export const SERIES_PAUSE_MS = 9000;
 

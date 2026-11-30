@@ -1,5 +1,6 @@
-// Culbute dans une tournée : la table enchaîne trois combats sur des arènes différentes, et n'envoie à la tournée qu'un
-// seul classement, celui des points cumulés, une fois la dernière manche finie.
+// Culbute dans une tournée : aux vies (et au temps), un seul combat ; en mort subite, la table enchaîne trois combats sur
+// des arènes différentes, et n'envoie à la tournée qu'un seul classement, celui des points cumulés, une fois la dernière
+// manche finie.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("cloudflare:workers", () => ({
@@ -51,33 +52,59 @@ async function endRound(inside: Inside, places: number[]) {
   await inside.finishGame(Date.now());
 }
 
+/** Une table de tournée (Ana et un bot), au format donné, et son premier combat lancé */
+async function tourTable(variant: string): Promise<Inside> {
+  vi.mocked(reportToTour).mockClear();
+  const state = new FakeState();
+  const room = new CulbuteRoom(state as never, fakeEnv() as never);
+  const inside = room as unknown as Inside;
+  rooms.push(inside);
+  await state.ready;
+  await room.init({
+    code: "ABCD",
+    host: user("ana"),
+    visibility: "private",
+    quick: false,
+    tour: {
+      code: "TOUR",
+      index: 3,
+      players: [user("ana")],
+      bots: [{ id: "bot-1", name: "Gaston", avatar: user("x").avatar }],
+      botLevel: "normal",
+      teams: null,
+      variant,
+    },
+  });
+  const bench = new Bench(room, state);
+  await bench.arrive(user("ana"));
+  await inside.startTourGame(Date.now());
+  inside.stopLoop();
+  return inside;
+}
+
 describe("Culbute en tournée", () => {
-  it("trois combats d'affilée, une arène différente à chaque fois, et un seul classement aux points pour la tournée", async () => {
-    vi.mocked(reportToTour).mockClear();
-    const state = new FakeState();
-    const room = new CulbuteRoom(state as never, fakeEnv() as never);
-    const inside = room as unknown as Inside;
-    rooms.push(inside);
-    await state.ready;
-    await room.init({
-      code: "ABCD",
-      host: user("ana"),
-      visibility: "private",
-      quick: false,
-      tour: {
-        code: "TOUR",
-        index: 3,
-        players: [user("ana")],
-        bots: [{ id: "bot-1", name: "Gaston", avatar: user("x").avatar }],
-        botLevel: "normal",
-        teams: null,
-        variant: "classique",
-      },
-    });
-    const bench = new Bench(room, state);
-    await bench.arrive(user("ana"));
-    await inside.startTourGame(Date.now());
-    inside.stopLoop();
+  it("aux vies, un seul combat : son classement part aussitôt à la tournée", async () => {
+    const inside = await tourTable("classique");
+    expect(inside.data.status).toBe("playing");
+    expect(inside.data.series).toMatchObject({ round: 1, rounds: 1 });
+    await endRound(inside, [2, 1]);
+    expect(inside.data.status).toBe("finished");
+    expect(inside.data.series!.nextAt).toBeNull();
+    expect(inside.data.series!.final).toEqual({ [inside.data.seats[0]!.id]: 2, "bot-1": 1 });
+    await vi.waitFor(() => expect(reportToTour).toHaveBeenCalledTimes(1));
+    const report = vi.mocked(reportToTour).mock.calls[0]![2];
+    expect(report.players).toEqual(
+      expect.arrayContaining([expect.objectContaining({ userId: "ana", rank: 2 }), expect.objectContaining({ userId: "bot-1", rank: 1 })]),
+    );
+  });
+
+  it("au temps aussi, un seul combat", async () => {
+    const inside = await tourTable("temps");
+    expect(inside.data.series).toMatchObject({ round: 1, rounds: 1 });
+  });
+
+  it("en mort subite, trois combats d'affilée, une arène différente à chaque fois, et un seul classement aux points pour la tournée", async () => {
+    const inside = await tourTable("subite");
     expect(inside.data.status).toBe("playing");
     expect(inside.data.series).toMatchObject({ round: 1, rounds: 3 });
 

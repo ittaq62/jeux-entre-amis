@@ -31,8 +31,9 @@ export function CulbuteGameOver({
   const inTour = Boolean(useTourBridge());
   const ranks = view.ranks ?? [];
   const order = view.fighters.map((f) => f.slot).sort((a, b) => (ranks[a] ?? 9) - (ranks[b] ?? 9));
-  // En tournée, plusieurs manches : c'est le total des points qui classe
-  const series = room.series?.final ? room.series : null;
+  // En tournée, plusieurs manches (en mort subite) : c'est le total des points qui classe ; un seul combat (aux vies, au
+  // temps) se lit comme un combat ordinaire
+  const series = room.series?.final && room.series.rounds > 1 ? room.series : null;
   const rows = series ? seriesRows(room, view, looks) : [];
   const seriesWinner = rows.find((r) => r.rank === 1);
   const seriesWinnerSlot = view.fighters.find((f) => f.id === seriesWinner?.id)?.slot;

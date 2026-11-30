@@ -10,6 +10,7 @@ import {
   recordStatsOf,
   seriesArena,
   seriesRanks,
+  seriesRounds,
   SERIES_PAUSE_MS,
   type CulbuteSeries,
 } from "../shared/games/culbute/series.ts";
@@ -908,7 +909,8 @@ export class CulbuteRoom extends DurableObject<Env> {
       await this.close("Pas assez de joueurs arrivés : la tournée reprend la main.");
       return;
     }
-    // Plusieurs combats d'affilée : les points de chaque manche font le classement envoyé à la tournée
+    // Le classement envoyé à la tournée : un seul combat aux vies et au temps, trois en mort subite (les points de chaque
+    // manche s'additionnent, voir seriesRounds)
     d.series = newSeries(
       present.map((x) => ({
         id: x.id,
@@ -917,6 +919,7 @@ export class CulbuteRoom extends DurableObject<Env> {
         bot: x.kind !== "human",
         team: x.team,
       })),
+      seriesRounds({ ...DEFAULT_CONFIG, ...d.settings.culbute }),
     );
     return this.startGame(now);
   }
@@ -966,7 +969,11 @@ export class CulbuteRoom extends DurableObject<Env> {
       { countdown: 0 },
     );
     this.lastKey = stateKey(d.fight);
-    this.systemChat(d.series ? `Manche ${d.series.round} sur ${d.series.rounds} : que le meilleur gagne !` : "Que le meilleur gagne !");
+    this.systemChat(
+      d.series && d.series.rounds > 1
+        ? `Manche ${d.series.round} sur ${d.series.rounds} : que le meilleur gagne !`
+        : "Que le meilleur gagne !",
+    );
     if (d.settings.randomRules && !d.tour) this.systemChat(drawNotice("culbute", d.settings.randomRules, "start"));
     this.startLoop();
     return this.afterChange([], now);
@@ -1099,7 +1106,7 @@ export class CulbuteRoom extends DurableObject<Env> {
     this.stopLoop();
     if (d.tour) this.addTimer({ at: now + TOUR_TABLE_LINGER_MS, kind: "cleanup" });
     const f = d.fight!;
-    if (s?.final) {
+    if (s?.final && s.rounds > 1) {
       const first = Object.keys(s.final).filter((id) => s.final![id] === 1);
       const who = first.map((id) => s.seats[id]?.name ?? "?");
       if (who.length === 1) this.systemChat(`${who[0]} remporte les ${s.rounds} manches avec ${s.points[first[0]!]} points !`);

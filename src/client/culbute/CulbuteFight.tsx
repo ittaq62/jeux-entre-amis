@@ -510,7 +510,7 @@ export function CulbuteFight({
 
       <header className="cb-top">
         <div className="cb-top-left">
-          {room.series && !room.series.final && <SeriesBadge series={room.series} />}
+          {room.series && !room.series.final && room.series.rounds > 1 && <SeriesBadge series={room.series} />}
           {timed && hud && (
             <span className="cb-clock num">
               {Math.floor(hud.time / 60)}:{String(hud.time % 60).padStart(2, "0")}
