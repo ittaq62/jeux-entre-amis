@@ -33,6 +33,8 @@ type Inside = {
   stopLoop(): void;
   finishGame(now: number): Promise<void>;
   inputs(f: Fight): Input[];
+  seenFor(f: Fight): (number[] | null)[];
+  past: { f: number; p: number[] }[];
 };
 
 const rooms: Inside[] = [];
@@ -58,6 +60,42 @@ async function table() {
     );
   return { bench, host, inside, mine };
 }
+
+describe("Culbute en ligne : les coups se jugent sur ce que voyait le joueur", () => {
+  it("la place des autres à l'image que son écran montrait (au plus dix images en arrière) ; rien pour un bot", async () => {
+    const { bench, host, inside, mine } = await table();
+    const f = inside.data.fight!;
+    f.frame = 100;
+    // Les places des dernières images : à l'image n, chacun en x = n (le joueur) et x = -n (le bot)
+    const me = mine();
+    inside.past = Array.from({ length: 12 }, (_, i) => {
+      const n = 89 + i;
+      const p: number[] = [];
+      p[me * 2] = n;
+      p[me * 2 + 1] = 0;
+      p[(1 - me) * 2] = -n;
+      p[(1 - me) * 2 + 1] = 0;
+      return { f: n, p };
+    });
+    // Son écran montrait l'image 96 en appuyant : le pas qui vient (101) juge ses coups sur la place des autres à 96
+    await bench.send(host, { t: "in", s: 1, d: [0, 0, 0, 0], c: 1, v: 96 });
+    inside.inputs(f);
+    expect(inside.seenFor(f)[me]![(1 - me) * 2]).toBe(-96);
+    // Le bot frappe ce qui est : rien de vu pour lui
+    expect(inside.seenFor(f)[1 - me]).toBeNull();
+    // Un écran très en retard (image 50) : pas plus de dix images en arrière (91)
+    await bench.send(host, { t: "in", s: 2, d: [0, 0, 0, 0], c: 2, v: 50 });
+    inside.inputs(f);
+    expect(inside.seenFor(f)[me]![(1 - me) * 2]).toBe(-91);
+    // Sans image connue (un ancien écran), ou une image « à venir » : la place actuelle
+    await bench.send(host, { t: "in", s: 3, d: [0, 0, 0, 0], c: 3 });
+    inside.inputs(f);
+    expect(inside.seenFor(f)[me]).toBeNull();
+    await bench.send(host, { t: "in", s: 4, d: [0, 0, 0, 0], c: 4, v: 130 });
+    inside.inputs(f);
+    expect(inside.seenFor(f)[me]).toBeNull();
+  });
+});
 
 describe("Culbute : les commandes des joueurs", () => {
   it("après une revanche, un paquet en retard de l'écran d'avant ne fait pas ignorer les commandes du nouveau combat", async () => {

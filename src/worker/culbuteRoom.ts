@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { seededAvatar, type AvatarConfig } from "../shared/avatar.ts";
 import { botInput, newBotMemory, type BotLevel, type BotMemory } from "../shared/games/culbute/bot.ts";
-import { createFight, stepFight } from "../shared/games/culbute/engine.ts";
+import { createFight, SEEN_MAX_FRAMES, stepFight } from "../shared/games/culbute/engine.ts";
 import { botPick, HABITUES, isFighterPick, styleOf, type FighterPick } from "../shared/games/culbute/fighters.ts";
 import { HABITUE_IDS, type Fight, type FightEvent, type Input } from "../shared/games/culbute/model.ts";
 import {
@@ -157,10 +157,13 @@ interface Attachment {
 
 /** Les commandes d'un joueur en attente d'être jouées, une par image */
 interface InputQueue {
-  samples: { seq: number; input: Input }[];
+  /** Chaque commande, et l'image du combat que son écran montrait en appuyant (les autres un peu dans le passé) */
+  samples: { seq: number; input: Input; view?: number }[];
   lastSeq: number;
   ack: number;
   last: Input;
+  /** L'image que son écran montrait pour la commande de ce pas (voir seenFor), ou rien */
+  view: number | null;
   stamp: number;
   /** Les pas joués d'affilée sans nouvelle commande */
   starved: number;
@@ -189,6 +192,11 @@ export class CulbuteRoom extends DurableObject<Env> {
   private memory = new Map<string, BotMemory>();
   /** La commande de chacun à la dernière image jouée (les joueurs l'envoient aux autres pour qu'ils l'anticipent) */
   private lastInputs: Input[] = [];
+  /**
+   * La place de chacun aux dernières images jouées ([x0, y0, x1, y1, …] par image) : un joueur voit les autres un peu
+   * dans le passé, et ses coups se jugent sur ce qu'il voyait (voir seenFor, et Fight.seen dans le moteur)
+   */
+  private past: { f: number; p: number[] }[] = [];
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -576,7 +584,7 @@ export class CulbuteRoom extends DurableObject<Env> {
       case "in": {
         // Les commandes : jamais enregistrées, seulement mises en file
         if (!seat || !d.fight || d.status !== "playing" || seat.autoplay) return;
-        this.queueInputs(seat.id, msg.s, msg.d, msg.c);
+        this.queueInputs(seat.id, msg.s, msg.d, msg.c, msg.v);
         return;
       }
 
@@ -775,13 +783,25 @@ export class CulbuteRoom extends DurableObject<Env> {
   }
 
   /** Les commandes reçues, rangées dans l'ordre (celles déjà reçues sont ignorées) */
-  private queueInputs(seatId: string, first: unknown, data: unknown, stamp: unknown) {
+  private queueInputs(seatId: string, first: unknown, data: unknown, stamp: unknown, view: unknown) {
     if (typeof first !== "number" || !Array.isArray(data) || data.length > SAMPLE_STRIDE * 30) return;
     let q = this.queues.get(seatId);
     if (!q) {
-      q = { samples: [], lastSeq: 0, ack: 0, last: { x: 0, y: 0, held: 0, pressed: 0 }, stamp: 0, starved: 0, low: 0, since: 0 };
+      q = {
+        samples: [],
+        lastSeq: 0,
+        ack: 0,
+        last: { x: 0, y: 0, held: 0, pressed: 0 },
+        view: null,
+        stamp: 0,
+        starved: 0,
+        low: 0,
+        since: 0,
+      };
       this.queues.set(seatId, q);
     }
+    // L'image que son écran montrait à la première commande du paquet (les suivantes, une image après chacune)
+    const seenFrame = typeof view === "number" && Number.isFinite(view) ? Math.floor(view) : null;
     // Un nouvel écran (après une revanche) recompte depuis 1 : un paquet en retard de l'ancien ne doit pas faire ignorer
     // toutes ses commandes. On repart d'une file vide.
     if (Math.floor(first) < q.lastSeq - SEQ_RESTART) {
@@ -789,6 +809,7 @@ export class CulbuteRoom extends DurableObject<Env> {
       q.lastSeq = Math.floor(first) - 1;
       q.ack = 0;
       q.last = { x: 0, y: 0, held: 0, pressed: 0 };
+      q.view = null;
     }
     const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
     for (let i = 0; i + SAMPLE_STRIDE <= data.length; i += SAMPLE_STRIDE) {
@@ -803,6 +824,7 @@ export class CulbuteRoom extends DurableObject<Env> {
           held: num(data[i + 2], 0, 255) | 0,
           pressed: num(data[i + 3], 0, 255) | 0,
         },
+        ...(seenFrame !== null ? { view: seenFrame + i / SAMPLE_STRIDE } : {}),
       });
     }
     if (typeof stamp === "number" && Number.isFinite(stamp)) q.stamp = stamp;
@@ -833,13 +855,16 @@ export class CulbuteRoom extends DurableObject<Env> {
     }
     const next = q.samples.shift();
     if (!next) {
-      // Un trou court, le réseau qui hoquette : la commande tenue continue ; au-delà, plus rien n'est tenu
+      // Un trou court, le réseau qui hoquette : la commande tenue continue ; au-delà, plus rien n'est tenu (son écran,
+      // lui, a avancé d'une image)
       q.starved += 1;
+      if (q.view !== null) q.view += 1;
       return q.starved > STALE_STEPS ? { x: 0, y: 0, held: 0, pressed: 0 } : { ...q.last, pressed: 0 };
     }
     q.starved = 0;
     q.ack = next.seq;
     q.last = next.input;
+    q.view = next.view ?? null;
     return next.input;
   }
 
@@ -953,6 +978,7 @@ export class CulbuteRoom extends DurableObject<Env> {
     this.queues.clear();
     this.memory.clear();
     this.pendingEvents = [];
+    this.past = [];
     d.status = "playing";
     d.startedAt = now;
     d.recorded = false;
@@ -989,6 +1015,24 @@ export class CulbuteRoom extends DurableObject<Env> {
   private stopLoop() {
     if (this.loop) clearInterval(this.loop);
     this.loop = null;
+  }
+
+  /**
+   * Ce que chaque joueur voyait en appuyant la commande de ce pas : la place des autres à l'image que montrait son écran
+   * (en ligne, les autres y sont un peu dans le passé : sans cela, un coup donné sur ce qu'on voit passait souvent à
+   * travers un adversaire qui bouge). Au plus SEEN_MAX_FRAMES en arrière ; rien pour les bots, ni sans image connue.
+   */
+  private seenFor(f: Fight): (number[] | null)[] {
+    const d = this.data!;
+    const next = f.frame + 1;
+    return f.fighters.map((ft) => {
+      const seat = d.seats.find((s) => s.id === ft.id);
+      if (!seat || seat.kind !== "human" || seat.autoplay) return null;
+      const view = this.queues.get(seat.id)?.view;
+      if (view === null || view === undefined || view >= next) return null;
+      const at = Math.max(view, next - SEEN_MAX_FRAMES);
+      return this.past.find((e) => e.f === at)?.p ?? null;
+    });
   }
 
   /** Les commandes de chacun pour ce pas : les joueurs, et les bots (ou ceux qu'un bot remplace) */
@@ -1043,7 +1087,15 @@ export class CulbuteRoom extends DurableObject<Env> {
       steps++;
       const inputs = this.inputs(f);
       this.lastInputs = inputs;
-      this.pendingEvents.push(...stepFight(f, inputs));
+      // Chaque joueur frappe ce qu'il voyait ; posé pour ce pas seulement (jamais enregistré avec le combat)
+      f.seen = this.seenFor(f);
+      try {
+        this.pendingEvents.push(...stepFight(f, inputs));
+      } finally {
+        delete f.seen;
+      }
+      this.past.push({ f: f.frame, p: f.fighters.flatMap((x) => [x.x, x.y]) });
+      if (this.past.length > SEEN_MAX_FRAMES + 2) this.past.shift();
     }
     if (steps === 0) return;
     if (now - this.lastSent >= SEND_EVERY_MS || this.pendingEvents.length > 0) {

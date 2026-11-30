@@ -336,8 +336,31 @@ function circleHitsBox(cx: number, cy: number, r: number, x0: number, y0: number
 }
 
 function hurtbox(ft: Fighter): [number, number, number, number] {
+  return hurtboxAt(ft, ft.x, ft.y);
+}
+
+function hurtboxAt(ft: Fighter, x: number, y: number): [number, number, number, number] {
   const st = styleOf(ft);
-  return [ft.x - st.w / 2, ft.y + 0.05, ft.x + st.w / 2, ft.y + st.hgt];
+  return [x - st.w / 2, y + 0.05, x + st.w / 2, y + st.hgt];
+}
+
+/**
+ * Le recul le plus long accordé à un attaquant pour juger son coup sur ce qu'il voyait (Fight.seen), en images : 10,
+ * soit 167 ms, de quoi couvrir une connexion ordinaire (aller-retour et retard d'affichage des autres). Au-delà, le coup
+ * se juge à cette distance-là : celui qui se fait toucher ne doit pas l'être de trop loin, sur son propre écran.
+ */
+export const SEEN_MAX_FRAMES = 10;
+/** Une place vue à plus de 3 m de la place actuelle (une sortie, un retour) ne compte pas : pas de coup sur un fantôme */
+const SEEN_MAX_GAP = 3;
+
+/** Où l'attaquant voyait sa cible en appuyant (Fight.seen), sinon sa place actuelle */
+function seenPos(f: Fight, a: Fighter, v: Fighter): [number, number] {
+  const s = f.seen?.[a.slot];
+  const x = s?.[v.slot * 2];
+  const y = s?.[v.slot * 2 + 1];
+  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return [v.x, v.y];
+  if (Math.abs(x - v.x) > SEEN_MAX_GAP || Math.abs(y - v.y) > SEEN_MAX_GAP) return [v.x, v.y];
+  return [x, y];
 }
 
 function setState(ft: Fighter, state: FState) {
@@ -1400,7 +1423,7 @@ function tryGrab(f: Fight, a: Fighter): boolean {
   let best: Fighter | null = null;
   for (const v of f.fighters) {
     if (!canHit(f, a, v) || isAirborne(v) || v.state === "held" || v.state === "holding" || v.state === "ledge") continue;
-    if (!circleHitsBox(cx, cy, GRAB_R, ...hurtbox(v))) continue;
+    if (!circleHitsBox(cx, cy, GRAB_R, ...hurtboxAt(v, ...seenPos(f, a, v)))) continue;
     if (!best || Math.abs(v.x - a.x) < Math.abs(best.x - a.x)) best = v;
   }
   if (!best) return false;
@@ -2161,10 +2184,11 @@ function detectHits(f: Fight) {
       let hit: HitDef | null = null;
       let hx = 0;
       let hy = 0;
+      // La cible là où l'attaquant la voyait en appuyant (en ligne, un peu dans le passé), sinon là où elle est
+      const box = hurtboxAt(v, ...seenPos(f, a, v));
       for (const hd of active) {
         // Les coups multiples retouchent au fil du coup (pas du temps : l'arrêt sur image ne compte pas)
         if (idx >= 0 && !(hd.rehit && a.mt - a.hitAt[idx]! >= hd.rehit)) continue;
-        const box = hurtbox(v);
         for (const side of hd.both ? [1, -1] : [1]) {
           const cx = a.x + a.face * side * hd.x;
           const cy = a.y + hd.y;

@@ -59,8 +59,11 @@ export type CulbuteClientMessage =
       lateJoin?: boolean;
       randomRules?: boolean;
     }
-  /** Ses commandes : `s` le numéro de la première, puis par commande x, y, boutons tenus, boutons enfoncés ; `c` l'heure d'envoi */
-  | { t: "in"; s: number; d: number[]; c: number }
+  /**
+   * Ses commandes : `s` le numéro de la première, puis par commande x, y, boutons tenus, boutons enfoncés ; `c` l'heure
+   * d'envoi ; `v` l'image du combat que son écran montrait à la première (ses coups se jugent sur ce qu'il voyait)
+   */
+  | { t: "in"; s: number; d: number[]; c: number; v?: number }
   /** Son combattant */
   | { t: "pick"; fighter: FighterPick }
   | { t: "team"; team: 0 | 1 }

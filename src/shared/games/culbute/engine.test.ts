@@ -1227,3 +1227,43 @@ describe("Culbute : le combat", () => {
     }
   });
 });
+
+describe("Culbute en ligne : un coup se juge sur ce que voyait l'attaquant (Fight.seen)", () => {
+  /** Ginette frappe de côté vers Ginette, hors de portée là où elle est ; `seen` : où l'attaquante la voyait */
+  function sideHits(seen: (f: Fight) => (number[] | null)[] | undefined, prep?: (f: Fight) => void): number {
+    const f = duel("ginette", "ginette");
+    skipIntro(f);
+    faceToFace(f, 3.5);
+    prep?.(f);
+    let hits = 0;
+    for (let k = 0; k < 30; k++) {
+      f.seen = seen(f);
+      for (const e of stepFight(f, [tap(ATK, 0.5)(k), NO_INPUT])) if (e.k === "hit" && e.a === 0 && e.v === 1) hits++;
+      delete f.seen;
+    }
+    return hits;
+  }
+  // Là où l'écran de l'attaquante montrait l'autre : à portée, juste devant elle
+  const inReach = (f: Fight) => [[f.fighters[0]!.x, f.fighters[0]!.y, f.fighters[0]!.x + 0.8, f.fighters[1]!.y], null];
+
+  it("hors de portée au présent, le coup manque ; à portée là où l'attaquante la voyait, il touche", () => {
+    expect(sideHits(() => undefined)).toBe(0);
+    expect(sideHits(inReach)).toBe(1);
+  });
+
+  it("la défense reste celle du présent : invincible maintenant, rien ne la touche", () => {
+    expect(
+      sideHits(inReach, (f) => {
+        f.fighters[1]!.intangUntil = f.frame + 200;
+      }),
+    ).toBe(0);
+  });
+
+  it("une place vue à plus de 3 m de la place actuelle ne compte pas (pas de coup sur un fantôme)", () => {
+    expect(
+      sideHits(inReach, (f) => {
+        f.fighters[1]!.x = 3.5;
+      }),
+    ).toBe(0);
+  });
+});

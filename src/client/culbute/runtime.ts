@@ -119,9 +119,12 @@ export class FightRuntime {
   private world: Fight | null = null;
   private mySlot = -1;
   private seq = 0;
-  private unacked: { seq: number; input: Input }[] = [];
+  /** Les commandes pas encore prises en compte par le serveur, et ce que montrait l'écran à chacune (Fight.seen) */
+  private unacked: { seq: number; input: Input; seen?: (number[] | null)[] }[] = [];
   private outbox: number[] = [];
   private outFirst = 1;
+  /** L'image du combat que l'écran montrait à la première commande du paquet (le serveur juge ses coups dessus) */
+  private outView: number | null = null;
   private sinceSend = 0;
   private lastSendAt = 0;
   /** Chacun : sa place à l'image d'avant (pour glisser d'une image à l'autre), et l'écart qui reste à rattraper */
@@ -302,6 +305,7 @@ export class FightRuntime {
     this.keepPrev();
     for (const u of this.unacked) {
       this.keepPrev();
+      world.seen = u.seen;
       this.showPredicted(stepPredict(world, this.inputsWith(u.input)));
     }
     // Un écart se rattrape en douceur : il s'ajoute à ce qui restait à rattraper (le remplacer faisait sauter le
@@ -327,6 +331,23 @@ export class FightRuntime {
         o.y = 0;
       }
     });
+  }
+
+  /**
+   * Où son écran montre chacun en ce moment (les autres un peu dans le passé, soi-même au présent), pour Fight.seen :
+   * ses coups devinés sur l'appareil se jugent comme le serveur les jugera
+   */
+  private seenNow(): (number[] | null)[] | undefined {
+    const frame = this.lastFrame;
+    if (!frame || this.mySlot < 0 || PREDICT_OTHERS) return undefined;
+    const at: number[] = [];
+    for (const ft of frame.fighters) {
+      at[ft.slot * 2] = ft.x;
+      at[ft.slot * 2 + 1] = ft.y;
+    }
+    const seen: (number[] | null)[] = frame.fighters.map(() => null);
+    seen[this.mySlot] = at;
+    return seen;
   }
 
   /** Les commandes de cette image pour tout le monde : la sienne, et la dernière connue des autres (sans nouvel appui) */
@@ -395,12 +416,19 @@ export class FightRuntime {
       const input = this.controls.sample();
       if (this.mySlot < 0) continue;
       this.seq++;
-      if (this.outbox.length === 0) this.outFirst = this.seq;
+      if (this.outbox.length === 0) {
+        this.outFirst = this.seq;
+        // L'image affichée en ce moment (les autres y sont un peu dans le passé) : le serveur jugera ses coups dessus
+        this.outView = this.renderF === null || PREDICT_OTHERS ? null : Math.round(this.renderF);
+      }
       this.outbox.push(Math.round(input.x * 100) / 100, Math.round(input.y * 100) / 100, input.held, input.pressed);
-      this.unacked.push({ seq: this.seq, input });
+      const seen = this.seenNow();
+      this.unacked.push({ seq: this.seq, input, seen });
       if (this.unacked.length > 120) this.unacked.shift();
       if (this.world) {
         this.keepPrev();
+        // Ses coups devinés comme le serveur les jugera : sur les autres tels que l'écran les montre
+        this.world.seen = seen;
         this.showPredicted(stepPredict(this.world, this.inputsWith(input)));
       }
       this.sinceSend++;
@@ -408,7 +436,13 @@ export class FightRuntime {
     // Un onglet resté en arrière-plan : on ne rattrape pas des secondes de commandes
     if (this.acc > STEP * 5) this.acc = 0;
     if (this.mySlot >= 0 && this.outbox.length > 0 && (this.sinceSend >= SEND_EVERY || now - this.lastSendAt > HEARTBEAT_MS)) {
-      const msg: CulbuteClientMessage = { t: "in", s: this.outFirst, d: this.outbox, c: now };
+      const msg: CulbuteClientMessage = {
+        t: "in",
+        s: this.outFirst,
+        d: this.outbox,
+        c: now,
+        ...(this.outView !== null ? { v: this.outView } : {}),
+      };
       if (LAG > 0 || JITTER > 0) later("out", () => this.opts.send(msg));
       else this.opts.send(msg);
       this.outbox = [];

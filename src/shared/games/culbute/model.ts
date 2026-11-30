@@ -364,4 +364,11 @@ export interface Fight {
   winners: number[];
   /** Places déjà données (vies) */
   outCount: number;
+  /**
+   * Ce que voyait chaque joueur en appuyant : en ligne, son écran montre les autres un peu dans le passé (soi-même au
+   * présent). Pour un attaquant, la place des autres [x0, y0, x1, y1, …] à l'image qu'il voyait, ou rien : ses coups et
+   * ses saisies se jugent sur ces places (la garde, l'esquive et l'invincibilité, elles, au présent). Posé juste avant
+   * un pas et retiré juste après, jamais gardé (voir culbuteRoom.ts, runtime.ts).
+   */
+  seen?: (number[] | null)[];
 }
