@@ -1,3 +1,4 @@
+import { COUR_NAME } from "../../shared/games/cour/title.ts";
 import type { TableGame } from "../../shared/protocol.ts";
 
 /** Une nouveauté du site, pour l'encart « Quoi de neuf » de l'accueil (la plus récente d'abord) */
@@ -37,7 +38,7 @@ export const NEWS: NewsItem[] = [
   {
     id: "2026-11-27-cour",
     date: "2026-11-27",
-    text: "La Cour des Grands : neuf épreuves de cour de récré, jusqu'à 40 candidats, et une campagne en solo.",
+    text: `${COUR_NAME} : neuf épreuves de cour de récré, jusqu'à 40 candidats, et une campagne en solo.`,
     game: "cour",
   },
   { id: "2026-11-27-apparences", date: "2026-11-27", text: "Tes skins choisis te suivent d'un appareil à l'autre." },

@@ -20,6 +20,7 @@ import { watchFirstSeconds } from "../lib/firstSeconds.ts";
 import { useGateClock, useLoadedSignal } from "../lib/loadGate.ts";
 import { nextFrame } from "../lib/prepare.ts";
 import { StarResult } from "../stars/Stars.tsx";
+import { COUR_NAME } from "../../shared/games/cour/title.ts";
 import { useTourBridge } from "../tour/bridge.ts";
 import { TourNextNote } from "../tour/TourNextNote.tsx";
 import { Controls } from "./CourControls.tsx";
@@ -80,7 +81,7 @@ export function CourGame({
   useLoadedSignal(room.gate, mySeat, prep.done, send);
   const live = prep.done && gateClock.passed && room.status === "playing";
   useEffect(() => {
-    if (live) return watchFirstSeconds("La Cour des Grands");
+    if (live) return watchFirstSeconds(COUR_NAME);
   }, [live]);
 
   // Une seule scène pour toute la partie
@@ -145,7 +146,7 @@ export function CourGame({
       <div ref={host} className="cg-stage" />
       {room.status === "playing" && loadingShown(prep.done, gateClock) && (
         <GameLoading
-          title="La Cour des Grands"
+          title={COUR_NAME}
           theme={LOADING_THEME}
           share={prep.share}
           done={prep.done}
@@ -201,7 +202,7 @@ export function CourGame({
           ) : (
             <>
               <small>Bienvenue sur l'île de Récré</small>
-              <strong className="cg-logo">La Cour des Grands</strong>
+              <strong className="cg-logo">{COUR_NAME}</strong>
               <p style={{ animationDelay: "1.5s" }}>
                 {m.cands.length} candidats, {m.program.filter((e) => e !== "polochons").length} épreuve{m.program.length > 2 ? "s" : ""}
                 {m.program.includes("polochons") ? ", une finale" : ""}… et une seule Cloche d'or.
@@ -313,7 +314,7 @@ export function CourGame({
           <ReportButton
             look="menu"
             game="cour"
-            variant={`La Cour des Grands, ${info?.name ?? ""}`}
+            variant={`${COUR_NAME}, ${info?.name ?? ""}`}
             code={room.code}
             role={mySeat ? "player" : "watcher"}
             onOpen={() => setMenu(false)}

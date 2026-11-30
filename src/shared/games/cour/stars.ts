@@ -3,10 +3,11 @@
 
 import type { StarGame } from "../../stars.ts";
 import { CHAPTER_GOALS, CHAPTERS } from "./campaign.ts";
+import { COUR_NAME } from "./title.ts";
 
 export const COUR_STARS: StarGame = {
   game: "cour",
-  name: "La Cour des Grands",
+  name: COUR_NAME,
   maps: CHAPTERS.map((c) => ({ id: c.id, name: c.title, rule: { better: "higher", goals: CHAPTER_GOALS, unit: "points" } })),
   groups: [
     { id: "recre", name: "la récré", maps: ["soleil", "biscuit", "corde", "nenuphars"] },

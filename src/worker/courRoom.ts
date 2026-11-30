@@ -4,6 +4,7 @@ import { CHAPTER_BY_ID, chapterScore, RIVAL_AVATAR, RIVAL_NAME } from "../shared
 import { DEFAULT_CONFIG, mergeConfig, type BotLevel, type CourConfig } from "../shared/games/cour/config.ts";
 import { EPREUVE_INFO } from "../shared/games/cour/epreuves.ts";
 import { botLook, DEFAULT_LOOK, isCourLook, usableLook, type CourLook } from "../shared/games/cour/looks.ts";
+import { COUR_NAME, COUR_OF } from "../shared/games/cour/title.ts";
 import {
   createMatch,
   matchInput,
@@ -814,7 +815,7 @@ export class CourRoom extends DurableObject<Env> {
     else if (cfg.only) this.systemChat(`${EPREUVE_INFO[cfg.only].name} : ${roster.length} candidats. Bonne chance !`);
     else
       this.systemChat(
-        `La Cour des Grands ouvre ses portes : ${roster.length} candidats, ${d.match.program.length - 1} épreuves et la finale. Bonne chance !`,
+        `${COUR_NAME} ouvre ses portes : ${roster.length} candidats, ${d.match.program.length - 1} épreuves et la finale. Bonne chance !`,
       );
     this.startLoop();
     return this.afterChange(now);
@@ -1105,7 +1106,7 @@ export class CourRoom extends DurableObject<Env> {
         this.broadcast();
       }
     } catch (err) {
-      console.error("Enregistrement de la partie de La Cour des Grands impossible", err);
+      console.error(`Enregistrement de la partie ${COUR_OF} impossible`, err);
     }
   }
 

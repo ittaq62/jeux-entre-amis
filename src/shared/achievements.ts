@@ -2,6 +2,7 @@ import type { RacerStats } from "./games/bolides/race.ts";
 import type { BricksMode } from "./games/bricks/engine.ts";
 import type { BricksStats } from "./games/bricks/view.ts";
 import type { CapitaleStats } from "./games/capitale/engine.ts";
+import { COUR_OF } from "./games/cour/title.ts";
 import type { MecheStats } from "./games/meche/engine.ts";
 import type { NavalMode, NavalStats } from "./games/naval/engine.ts";
 import type { PlayerStats } from "./games/uno/engine.ts";
@@ -572,7 +573,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     chip: "1er",
     tone: "red",
     title: "La Cloche d'or",
-    description: "Gagner une partie de La Cour des Grands.",
+    description: `Gagner une partie ${COUR_OF}.`,
   },
   {
     id: "cour-regular",
@@ -581,7 +582,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     chip: "25",
     tone: "blue",
     title: "Pilier de la cour",
-    description: "Jouer 25 parties de La Cour des Grands.",
+    description: `Jouer 25 parties ${COUR_OF}.`,
   },
   {
     id: "cour-finalist",
@@ -605,7 +606,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     chip: "8",
     tone: "black",
     title: "Toute la récré",
-    description: "Jouer les huit épreuves de La Cour des Grands (sans compter la finale).",
+    description: `Jouer les huit épreuves ${COUR_OF} (sans compter la finale).`,
   },
   // Toque !
   {

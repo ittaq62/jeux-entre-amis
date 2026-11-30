@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { CHAPTERS } from "../../shared/games/cour/campaign.ts";
 import { EPREUVE_INFO } from "../../shared/games/cour/epreuves.ts";
+import { COUR_NAME } from "../../shared/games/cour/title.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { api, ApiError } from "../lib/api.ts";
 import { toast } from "../lib/toast.ts";
@@ -48,7 +49,7 @@ export function CampaignPage() {
           <Link href="/" className="hint">
             ← Accueil
           </Link>
-          <h1>La Cour des Grands</h1>
+          <h1>{COUR_NAME}</h1>
           <p className="cg-campaign-sub">
             La saison en solo : neuf épreuves, une Cloche d'or, et Gaspard le Magnifique qui ne te lâche pas.
           </p>

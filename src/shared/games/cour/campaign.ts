@@ -9,6 +9,7 @@ import type { EpreuveId } from "./epreuves.ts";
 import type { EpState } from "./match.ts";
 import { clamp, SAFE } from "./ep/common.ts";
 import { FIELD } from "./ep/epervier.ts";
+import { COUR_OF } from "./title.ts";
 
 export interface Chapter {
   id: string;
@@ -39,7 +40,7 @@ export const CHAPTERS: readonly Chapter[] = [
     ep: "soleil",
     title: "L'arrivée sur l'île",
     story: [
-      "Une enveloppe dorée, un ticket de bateau : te voilà candidat de La Cour des Grands !",
+      `Une enveloppe dorée, un ticket de bateau : te voilà candidat ${COUR_OF} !`,
       "Sur l'île de Récré, le grand Tournesol t'attend. Il chante le dos tourné… et il a l'œil.",
     ],
     win: "Bravo ! Tu as franchi la ligne sans une goutte de peinture.",
@@ -162,7 +163,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "La poutre au-dessus du grand bassin, la foule dans les gradins. Il ne reste que toi… et Gaspard.",
       "Un polochon chacun. Le premier qui tombe a perdu ; l'autre soulève la Cloche d'or.",
     ],
-    win: "LA CLOCHE D'OR EST À TOI ! Tu es le grand gagnant de La Cour des Grands !",
+    win: `LA CLOCHE D'OR EST À TOI ! Tu es le grand gagnant ${COUR_OF} !`,
     rival: "Gaspard : « Ce polochon, c'est mon cousin. Il est dans mon camp. »",
     candidates: 2,
     keep: 1,

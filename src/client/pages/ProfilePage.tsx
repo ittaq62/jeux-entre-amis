@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "wouter";
 import { ACHIEVEMENTS } from "../../shared/achievements.ts";
 import { TRACK_IDS, TRACKS } from "../../shared/games/bolides/track.ts";
+import { COUR_AT, COUR_NAME } from "../../shared/games/cour/title.ts";
 import { TABLE_NAMES, type GameId, type PublicUser, type TableGame } from "../../shared/protocol.ts";
 import { rankingPoints } from "../../shared/ranking.ts";
 import { CARD_BY_ID, CARDS } from "../../shared/cards.ts";
@@ -289,7 +290,7 @@ export function ProfilePage({ pseudo }: { pseudo: string }) {
       { game: "minigolf", label: "au minigolf", stats: minigolf, shown: showMinigolf },
       { game: "bowling", label: "au bowling", stats: bowling, shown: showBowling },
       { game: "billard", label: "au billard", stats: billard, shown: showBillard },
-      { game: "cour", label: "à La Cour des Grands", stats: cour, shown: showCour },
+      { game: "cour", label: COUR_AT, stats: cour, shown: showCour },
       { game: "toque", label: "à Toque !", stats: toque, shown: showToque },
     ] satisfies { game: GameId; label: string; stats: Pick<GameStats, "played" | "points" | "elo">; shown: boolean }[]
   ).filter((line) => line.shown && line.stats.played > 0);
@@ -618,7 +619,7 @@ export function ProfilePage({ pseudo }: { pseudo: string }) {
 
             {showCour && (
               <section className="carnet panel">
-                <h2>La Cour des Grands</h2>
+                <h2>{COUR_NAME}</h2>
                 <p className="carnet-summary">
                   {cour.played === 0
                     ? "Aucun grand jeu pour l'instant."

@@ -11,6 +11,7 @@ import { CLUB_BY_ID, FORMATION_NAMES } from "../../shared/games/crampons/clubs.t
 import { bombInfo, type BombId } from "../../shared/games/meche/bombs.ts";
 import type { SkinId as NavalSkinId } from "../../shared/games/naval/skins.ts";
 import type { BackId } from "../../shared/games/uno/backs.ts";
+import { COUR_IN } from "../../shared/games/cour/title.ts";
 import { GAME_NAMES, type GameId } from "../../shared/protocol.ts";
 import { SHOP_ITEMS, type ShopItem, type ShopKind } from "../../shared/shop.ts";
 import { VehiclePreview } from "../bolides/Garage.tsx";
@@ -82,7 +83,7 @@ const SECTIONS: { kind: ShopKind; game: GameId; note: string }[] = [
   { kind: "biltapis", game: "billard", note: "Le tapis de la table que tu ouvres" },
   { kind: "bilbilles", game: "billard", note: "Le jeu de billes de la table que tu ouvres" },
   { kind: "bileffet", game: "billard", note: "Ce qui éclate à l'écran sur tes beaux coups" },
-  { kind: "courmaillot", game: "cour", note: "Ton maillot de candidat dans La Cour des Grands" },
+  { kind: "courmaillot", game: "cour", note: `Ton maillot de candidat ${COUR_IN}` },
   { kind: "coursalut", game: "cour", note: "Ce qui éclate autour de toi quand tu passes une épreuve" },
   { kind: "tqtablier", game: "toque", note: "Le tablier de ton chef dans Toque !" },
   { kind: "tqtoque", game: "toque", note: "Ce que ton chef porte sur la tête" },

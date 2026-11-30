@@ -1,5 +1,6 @@
 import type { AvatarConfig } from "./avatar.ts";
 import type { LoadGate } from "./loadGate.ts";
+import { COUR_NAME } from "./games/cour/title.ts";
 import type { SkinId as KartSkinId, VehicleId } from "./games/bolides/garage.ts";
 import type { BolidesSoloView } from "./games/bolides/campaign.ts";
 import type { BolidesEvent, BolidesSettings } from "./games/bolides/race.ts";
@@ -61,7 +62,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   minigolf: "Minigolf",
   bowling: "Bowling",
   billard: "Billard",
-  cour: "La Cour des Grands",
+  cour: COUR_NAME,
   toque: "Toque !",
 };
 export const TABLE_NAMES: Record<TableGame, string> = { ...GAME_NAMES, tour: "La Tournée" };

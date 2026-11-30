@@ -11,6 +11,7 @@ import {
 import { EPREUVE_INFO, EPREUVES, type EpreuveId } from "../../shared/games/cour/epreuves.ts";
 import { JERSEY_BY_ID } from "../../shared/games/cour/looks.ts";
 import { COUR_MAX_PLAYERS, type CourClientMessage, type CourRoomView } from "../../shared/games/cour/net.ts";
+import { COUR_AT } from "../../shared/games/cour/title.ts";
 import { applyDrawnRules } from "../../shared/randomRules.ts";
 import { Check, Options } from "../components/ui.tsx";
 import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
@@ -53,7 +54,7 @@ export function CourLobby({ room, send, ...rest }: Props) {
       room={room}
       send={send}
       {...rest}
-      shareTitle="Viens jouer à La Cour des Grands"
+      shareTitle={`Viens jouer ${COUR_AT}`}
       startLabel="Ouvrir la cour !"
       hostWillStart="va ouvrir les portes de la cour"
       canStart={room.seats.length >= 1}

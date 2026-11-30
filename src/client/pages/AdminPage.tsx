@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { PSEUDO_MAX } from "../../shared/app.ts";
+import { COUR_NAME } from "../../shared/games/cour/title.ts";
 import {
   ANNOUNCE_MAX,
   BAN_REASON_MAX,
@@ -455,7 +456,7 @@ function GameLine({ game }: { game: AdminGame }) {
                               : game.game === "billard"
                                 ? "Billard"
                                 : game.game === "cour"
-                                  ? "La Cour des Grands"
+                                  ? COUR_NAME
                                   : game.game === "toque"
                                     ? "Toque !"
                                     : game.variant === "nomercy"
