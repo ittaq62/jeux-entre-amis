@@ -54,8 +54,8 @@ describe("La Cour des Grands : le grand jeu", () => {
       expect(final.count).toBe(2);
       expect(Object.keys(m.ranks!).length).toBe(32);
       expect(m.ranks![m.winner!]).toBe(1);
-      // Cinq épreuves et la finale, cinématiques comprises : de trois minutes et demie (entre bots) à vingt-cinq
-      expect(seconds).toBeGreaterThan(3.5 * 60);
+      // Cinq épreuves et la finale, cinématiques (courtes) comprises : de trois minutes (entre bots) à vingt-cinq
+      expect(seconds).toBeGreaterThan(3 * 60);
       expect(seconds).toBeLessThan(25 * 60);
       expect(JSON.stringify(matchView(m, 0)).length).toBeLessThan(60_000);
     }
