@@ -1267,3 +1267,42 @@ describe("Culbute en ligne : un coup se juge sur ce que voyait l'attaquant (Figh
     ).toBe(0);
   });
 });
+
+describe("Culbute : le coup de côté se donne en marchant", () => {
+  /** Ginette donne un coup (`bits`, stick `x` au départ) et garde le stick `hold` ; sa vitesse et sa place au milieu du coup */
+  function during(bits: number, x: number, hold: number, frames = 10, start = 0) {
+    const f = duel("ginette", "marcel");
+    skipIntro(f);
+    faceToFace(f, 8);
+    const a = f.fighters[0]!;
+    a.x = start;
+    run(f, frames, [(k) => (k === 0 ? { x, y: 0, held: bits, pressed: bits } : { x: hold, y: 0, held: 0, pressed: 0 })]);
+    return { state: a.state, move: a.move, vx: a.vx, x: a.x };
+  }
+  const walk = STYLES.ginette.walk;
+
+  it("le stick tenu fait avancer pendant le coup de côté, au pas (la moitié de la marche) ; lâché, on s'arrête", () => {
+    // (le pas s'installe en douceur : on regarde vers la fin du coup)
+    const go = during(ATK, 0.5, 0.5, 18);
+    expect(go.move).toBe("s");
+    expect(go.vx).toBeGreaterThan(walk * 0.4);
+    expect(go.vx).toBeLessThanOrEqual(walk * 0.5 + 1e-9);
+    // En reculant aussi (le coup part toujours devant)
+    expect(during(ATK, 0.5, -0.5, 18).vx).toBeLessThan(-walk * 0.4);
+    expect(Math.abs(during(ATK, 0.5, 0).vx)).toBeLessThan(0.3);
+  });
+
+  it("les autres coups au sol s'arrêtent comme avant", () => {
+    const up = during(ATK, 0, 0.5);
+    expect(up.move).toBe("n");
+    expect(Math.abs(up.vx)).toBeLessThan(0.3);
+  });
+
+  it("au bord, le coup de côté en marchant ne fait pas tomber", () => {
+    const f = duel("ginette", "marcel");
+    const edge = ARENAS.place.platforms[0]!.x1 * f.scale;
+    const end = during(ATK, 0.5, 1, 25, edge - 0.15);
+    expect(end.x).toBeLessThanOrEqual(edge + 1e-6);
+    expect(end.state).not.toBe("air");
+  });
+});

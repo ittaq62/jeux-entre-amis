@@ -872,7 +872,14 @@ function control(f: Fight, ft: Fighter, inp: Input, plats: PlatformNow[]) {
         airDrift(ft, x, st, sm, def?.drift ?? (isAerialSlot(key) ? 1 : 0.4));
         if (isAerialSlot(key)) fastFall(ft, y);
       } else if (key === "g:dash") ft.vx *= ft.mt < 12 ? 0.985 : 0.8;
-      else ft.vx *= def?.push ? 1 : 0.86;
+      else if (!def?.push) {
+        // (Un coup qui pousse son combattant le fait de lui-même.) Le coup de côté se donne en marchant : le combattant
+        // freine vers un petit pas dans le sens du stick, au lieu de s'arrêter net (de quoi suivre celui qui recule, ou
+        // aller au contact en frappant) ; les autres coups au sol s'arrêtent comme avant. Retenu au bord comme pendant
+        // tout coup au sol (voir plus bas)
+        const target = key === "s" && Math.abs(x) > 0.2 ? st.walk * WALK_ATTACK * sign(x) * sm : 0;
+        ft.vx = target + (ft.vx - target) * 0.86;
+      }
       return;
     }
     default:
@@ -883,6 +890,8 @@ function control(f: Fight, ft: Fighter, inp: Input, plats: PlatformNow[]) {
 /** Au sol : la mise en vitesse, et le freinage quand on lâche le stick (un arrêt net, pas une glissade) */
 export const GROUND_ACC = 220;
 export const GROUND_STOP = 280;
+/** Pendant le coup de côté au sol, le pas que garde le stick : une part de sa vitesse de marche */
+export const WALK_ATTACK = 0.5;
 
 function groundMove(ft: Fighter, x: number, st: Style, sm: number) {
   // Quelques pas suffisent à reprendre son souffle
