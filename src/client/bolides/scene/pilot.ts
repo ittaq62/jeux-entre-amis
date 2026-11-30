@@ -83,14 +83,27 @@ export function hairGeometry(kind: number, hatCoversTop: boolean): THREE.BufferG
       base();
       blob(R * 0.42, onHead(0.42, Math.PI / 2 - 0.45, R * 0.96), new THREE.Vector3(1.25, 0.42, 0.9), new THREE.Euler(0.5, 0, -0.35));
       break;
-    case 3: // boucles : des petites boules partout sur le dessus et l'arrière
-      for (let i = 0; i < 22; i++) {
-        const theta = 0.12 + (i % 4) * 0.42 + (i % 3) * 0.05;
-        const phi = Math.PI / 2 + 0.95 + ((i * 2.399) % (Math.PI * 2 - 1.9));
-        blob(R * 0.32, onHead(Math.min(1.75, theta), i < 4 ? Math.PI / 2 + (i - 1.5) * 0.5 : phi, R * 1.0));
+    case 3: {
+      // boucles : la calotte des autres coiffures, à la couleur des cheveux (entre deux boucles, on voit des cheveux et
+      // pas le crâne), couverte de petites boucles serrées. Elles sont réparties en spirale d'or, à surfaces égales, du
+      // sommet jusque sous l'arrière de la tête ; devant, elles s'arrêtent à la racine des cheveux (le visage reste
+      // libre) ; sous un chapeau, seules restent celles du tour de tête, sous le bord.
+      base();
+      const n = 40;
+      const lowest = 1.66;
+      for (let i = 0; i < n; i++) {
+        const theta = Math.acos(1 - ((i + 0.5) / n) * (1 - Math.cos(lowest)));
+        const phi = Math.PI / 2 + i * 2.39996;
+        const fromFront = Math.abs(Math.atan2(Math.sin(phi - Math.PI / 2), Math.cos(phi - Math.PI / 2)));
+        // Le visage : la calotte s'y arrête au front (Math.PI * 0.36) ; une boucle n'y descend pas plus bas
+        if (fromFront < 1.1 && theta > 1.02) continue;
+        if (hatCoversTop && theta < 0.98) continue;
+        const g = new THREE.SphereGeometry(R * (0.25 + (i % 3) * 0.025), 10, 8);
+        g.translate(...onHead(theta, phi, R * 1.08).toArray());
+        parts.push(g);
       }
-      blob(R * 0.36, onHead(0.05, 0, R * 1.0));
       break;
+    }
     case 4: // long : jusqu'aux épaules dans le dos
       base();
       blob(R * 0.95, new THREE.Vector3(0, -R * 0.75, -R * 0.38), new THREE.Vector3(1.05, 1.15, 0.55));
