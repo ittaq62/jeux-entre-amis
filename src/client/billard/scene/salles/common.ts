@@ -286,6 +286,8 @@ export interface LampOptions {
 export function poolLamp(keep: Keep, o: LampOptions): { group: THREE.Group; lamps: THREE.SpotLight[] } {
   const g = new THREE.Group();
   g.name = "lampe";
+  // Pas fondue avec le décor : la vue de dessus doit pouvoir l'effacer (TableScene.lampVisibility)
+  g.userData.live = true;
   const h = o.height ?? 0.95;
   const ceiling = o.ceiling ?? 2.4;
   const color = new THREE.Color(o.color ?? "#ffe2b8");

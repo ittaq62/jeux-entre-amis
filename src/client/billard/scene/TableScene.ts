@@ -259,6 +259,14 @@ export class TableScene {
     const c = this.camera.position;
     const above = c.y > 0.82 && Math.abs(c.x) < 1.6 && Math.abs(c.z) < 1.2;
     for (const m of this.lampMeshes) m.visible = !above;
+    // De haut, au-dessus de la table (la vue de dessus) : rien de ce qui est en hauteur ne passe devant, quelle que soit
+    // la salle (les poutres d'un plafond à caissons que la caméra dépasse, un lustre, une verrière) : le plan proche de
+    // la caméra coupe tout ce qui est à plus de 1,55 m au-dessus du tapis
+    const near = above && c.y > 1.6 ? c.y - 1.55 : 0.02;
+    if (Math.abs(this.camera.near - near) > 1e-3) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   render(dt: number) {
