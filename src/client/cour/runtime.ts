@@ -75,6 +75,8 @@ export class CourRuntime {
   private last = 0;
   private lastHud = 0;
   private lastFx = 0;
+  /** Des effets déjà vieux (retour sur un onglet caché) : on les montre, sans leurs sons, qui partiraient tous ensemble */
+  private hushed = false;
   private camPos = new THREE.Vector3(60, 40, 120);
   private camLook = new THREE.Vector3(0, 2, 0);
   private camFov = 50;
@@ -103,7 +105,7 @@ export class CourRuntime {
       me: o.me,
       serverNow: o.serverNow,
       send: (i) => o.send(i),
-      sound: (name, opts) => sfx.stageSound(name, opts ?? {}),
+      sound: (name, opts) => !this.hushed && sfx.stageSound(name, opts ?? {}),
       burst: (kind, x, y, z, opts) => this.bursts.burst(kind, x, y, z, opts),
     };
     this.bindInput();
@@ -395,6 +397,7 @@ export class CourRuntime {
     if (!replay) return;
     for (const f of fresh) {
       if (now - f.at > 4000) continue;
+      this.hushed = now - f.at > 700;
       this.stage?.onFx?.(f.k, f, m.ep, now);
       if (f.k === "out" && f.id) {
         const c = m.cands.find((x) => x.id === f.id);
@@ -420,7 +423,7 @@ export class CourRuntime {
                           : "confettis";
           this.bursts.burst(kind, a.x, a.y + 1, a.z, { count: 36 });
         }
-        if (f.id === this.o.me) sfx.eliminatedMe();
+        if (f.id === this.o.me && !this.hushed) sfx.eliminatedMe();
       } else if (PASSED.has(f.k) && f.id) {
         // Il passe l'épreuve : l'éclat qu'il a choisi (la boutique) jaillit autour de lui
         const a = this.actors.get(f.id);
@@ -431,17 +434,19 @@ export class CourRuntime {
         }
       } else if (f.k === "go") {
         this.host.ring(now);
-        sfx.bell();
+        if (!this.hushed) sfx.bell();
       } else if (f.k === "revele") {
-        sfx.reveal();
+        if (!this.hushed) sfx.reveal();
         this.host.ring(now);
-      } else if (f.k === "bilan") sfx.drumroll();
-      else if (f.k === "repeche" && f.id) {
+      } else if (f.k === "bilan") {
+        if (!this.hushed) sfx.drumroll();
+      } else if (f.k === "repeche" && f.id) {
         const a = this.actors.get(f.id);
         a?.stainWith(null, 0);
-        sfx.ding();
+        if (!this.hushed) sfx.ding();
       }
     }
+    this.hushed = false;
   }
 
   private emitHud(m: MatchView, now: number, k: number) {

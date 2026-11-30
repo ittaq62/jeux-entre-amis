@@ -192,13 +192,63 @@ function crowd(ctx: AudioContext, dest: AudioNode, t: number, gain: number, dur 
   noise(ctx, dest, t, { gain: gain * 0.6, dur: dur, freq: 700, q: 0.6, attack: 0.25 });
 }
 
+/**
+ * La garde des oreilles. Avec une trentaine de candidats, un même événement arrive par paquets (tous ceux qui passent la
+ * ligne, toute une équipe qui tombe dans la mousse) : sans garde, des dizaines de cloches, d'éclaboussures et de foules
+ * s'empilent et font un mur de bruit. Chaque son a un écart minimal entre deux départs et un nombre de voix à la fois ;
+ * dans une rafale, les suivants sont plus doux. Ce qui m'arrive à moi (gain 1, la valeur par défaut) passe toujours.
+ */
+const GUARD: Record<string, { gap: number; voices: number }> = {
+  cheer: { gap: 1.4, voices: 1 },
+  splashFoam: { gap: 0.45, voices: 2 },
+  thump: { gap: 0.12, voices: 2 },
+  ding: { gap: 0.09, voices: 3 },
+  splat: { gap: 0.07, voices: 3 },
+  pie: { gap: 0.08, voices: 3 },
+  plouf: { gap: 0.12, voices: 2 },
+  trapdoor: { gap: 0.3, voices: 2 },
+  break: { gap: 0.12, voices: 2 },
+  slime: { gap: 0.12, voices: 2 },
+  feathers: { gap: 0.12, voices: 2 },
+  cannon: { gap: 0.2, voices: 2 },
+  whistle: { gap: 0.6, voices: 1 },
+  sit: { gap: 0.05, voices: 4 },
+  hop: { gap: 0.08, voices: 2 },
+  flick: { gap: 0.08, voices: 2 },
+  pot: { gap: 0.1, voices: 2 },
+};
+const RECENT_S = 1.2;
+const recent = new Map<string, number[]>();
+
+/** Le facteur de gain d'un son qui demande à partir (0 : il ne part pas) */
+function admit(name: string, now: number, mine: boolean): number {
+  const list = (recent.get(name) ?? []).filter((t) => now - t < RECENT_S);
+  const guard = GUARD[name] ?? { gap: 0.03, voices: 5 };
+  const last = list[list.length - 1];
+  if (!mine && ((last !== undefined && now - last < guard.gap) || list.length >= guard.voices)) {
+    recent.set(name, list);
+    return 0;
+  }
+  list.push(now);
+  recent.set(name, list);
+  // Dans une vraie rafale (moins de 0,3 s), les suivants sont plus doux ; une mélodie (la marelle) garde sa force
+  const burst = list.filter((t) => now - t < 0.3).length;
+  return mine ? 1 : 1 / Math.sqrt(burst);
+}
+
+/** Le niveau d'ensemble des sons d'épreuve (sous la musique du site et les sons communs) */
+const STAGE_LEVEL = 0.8;
+
 /** Un son d'épreuve, par son nom ; `rate` porte parfois une valeur (la longueur du chant, la case de la marelle) */
 export function stageSound(name: string, opts: { gain?: number; at?: number; x?: number; z?: number; rate?: number }) {
   const o = out();
   if (!o) return;
   const { ctx, dest } = o;
   const t = ctx.currentTime + (opts.at ?? 0);
-  const g = (opts.gain ?? 1) * o.vol;
+  // « À moi » : seulement quand l'épreuve le dit (gain 1 explicite) ; un événement sans gain peut venir de toute la foule
+  const share = admit(name, ctx.currentTime, opts.gain === 1);
+  if (share <= 0) return;
+  const g = (opts.gain ?? 1) * o.vol * share * STAGE_LEVEL;
   switch (name) {
     case "chant": {
       // « Un, deux, trois, Tour-ne-sol ! » au xylophone, la dernière note en cloche
@@ -206,7 +256,7 @@ export function stageSound(name: string, opts: { gain?: number; at?: number; x?:
       const notes = [7, 4, 7, 4, 0, 7];
       const at = [0, 0.2, 0.4, 0.62, 0.78, 0.92];
       notes.forEach((n, k) =>
-        strike(ctx, dest, t + at[k]! * len, k === 5 ? BELL : MARIMBA, NOTE(n), { gain: (k === 5 ? 0.3 : 0.32) * g, velocity: 0.8 }),
+        strike(ctx, dest, t + at[k]! * len, k === 5 ? BELL : MARIMBA, NOTE(n), { gain: (k === 5 ? 0.22 : 0.25) * g, velocity: 0.8 }),
       );
       break;
     }
@@ -215,9 +265,10 @@ export function stageSound(name: string, opts: { gain?: number; at?: number; x?:
       strike(ctx, dest, t, WOOD, 160, { gain: 0.25 * g, velocity: 0.6, hardness: 1200 });
       break;
     case "look":
-      strike(ctx, dest, t, DRUM, 55, { gain: 0.5 * g, velocity: 1, hardness: 700 });
-      [0, 1, 6].forEach((n) =>
-        glide(ctx, dest, t, { from: NOTE(n - 21), to: NOTE(n - 21), dur: 1.2, gain: 0.04 * g, type: "triangle", vibrato: 6 }),
+      // Le regard : un coup de timbale et un accord mineur grave, tenu, qui s'éteint vite (un frisson, pas une alarme)
+      strike(ctx, dest, t, DRUM, 55, { gain: 0.34 * g, velocity: 0.9, hardness: 600 });
+      [0, 3, 7].forEach((n) =>
+        glide(ctx, dest, t, { from: NOTE(n - 21), to: NOTE(n - 21), dur: 0.9, gain: 0.022 * g, type: "triangle", vibrato: 5 }),
       );
       break;
     case "spit":
@@ -361,18 +412,20 @@ export function stageSound(name: string, opts: { gain?: number; at?: number; x?:
 // ---------------------------------------------------------------------------
 
 /** Les morceaux, et leur boucle (secondes) : chacun a une seconde de recouvrement au début */
+// Les niveaux : les morceaux sont rendus vers −11 LUFS (comme ceux de Toque ! et des Bolides, joués à 0,32-0,34) ; ici
+// un peu plus bas, pour laisser la place aux sons de l'épreuve
 const TRACKS: Record<string, { file: string; level: number }> = {
-  theme: { file: "cour-theme.mp3", level: 0.32 },
-  jeu: { file: "cour-jeu.mp3", level: 0.24 },
-  finale: { file: "cour-finale.mp3", level: 0.28 },
-  chaises: { file: "cour-chaises.mp3", level: 0.36 },
+  theme: { file: "cour-theme.mp3", level: 0.27 },
+  jeu: { file: "cour-jeu.mp3", level: 0.22 },
+  finale: { file: "cour-finale.mp3", level: 0.26 },
+  chaises: { file: "cour-chaises.mp3", level: 0.25 },
 };
 
 let current: { name: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
 let wanted: string | null = null;
 let unsub: (() => void) | null = null;
 
-function play(name: string | null) {
+function play(name: string | null, fast = false) {
   wanted = name;
   const o = audioOut();
   if (!o) return;
@@ -380,8 +433,9 @@ function play(name: string | null) {
   // Le morceau d'avant s'éteint en fondu
   if (current) {
     const old = current;
-    old.gain.gain.setTargetAtTime(0, o.ctx.currentTime, name === null || name === "chaises-stop" ? 0.03 : 0.5);
-    old.src.stop(o.ctx.currentTime + 2);
+    // Net quand la musique des chaises s'arrête (le signal de l'épreuve), en douceur sinon
+    old.gain.gain.setTargetAtTime(0, o.ctx.currentTime, fast ? 0.03 : name === null ? 0.9 : 0.5);
+    old.src.stop(o.ctx.currentTime + (fast ? 0.5 : 5));
     current = null;
   }
   if (!name || !TRACKS[name]) return;
@@ -409,19 +463,21 @@ function play(name: string | null) {
 
 /** Les chaises : la fanfare part avec la manche, et s'arrête net (le signal de l'épreuve) */
 function chairsMusic(on: boolean) {
-  play(on ? "chaises" : null);
+  play(on ? "chaises" : null, !on);
 }
 
 /** La musique qui va avec l'étape de la partie */
 export function musicFor(phase: string, ep: string | null) {
-  if (phase === "intro" || phase === "podium" || phase === "over" || phase === "ff") return play("theme");
+  // La feuille de fin reste ouverte tant qu'on veut : la musique s'y éteint en fondu au lieu de tourner en boucle
+  if (phase === "over") return play(null);
+  if (phase === "intro" || phase === "podium" || phase === "ff") return play("theme");
   if (ep === "chaises" && phase === "play") return;
   if (ep === "polochons") return play("finale");
   if (phase === "reveal" || phase === "play" || phase === "results") return play("jeu");
 }
 
 export function stopMusic() {
-  play(null);
+  play(null, true);
   unsub?.();
   unsub = null;
 }
