@@ -324,7 +324,9 @@ export class CulbuteScene {
       b.material.dispose();
     }
     this.bubbles = looks.map((l) => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture(l.color, l.mark), transparent: true, depthTest: false }));
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: bubbleTexture(l.color, l.mark), transparent: true, depthTest: false }),
+      );
       sprite.visible = false;
       this.overlay.add(sprite);
       return sprite;

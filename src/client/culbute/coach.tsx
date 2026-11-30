@@ -37,7 +37,15 @@ export function touchCoachSteps(root: HTMLElement): CoachStep[] {
     const left = { x: p.x - dx, y: p.y };
     steps.push({
       say: "Pose le pouce à gauche et glisse : tu marches",
-      path: [at(p, 0), at(p, 300, true), at(right, 800, true), at(right, 1300, true), at(left, 2100, true), at(left, 2500, true), at(left, 2700)],
+      path: [
+        at(p, 0),
+        at(p, 300, true),
+        at(right, 800, true),
+        at(right, 1300, true),
+        at(left, 2100, true),
+        at(left, 2500, true),
+        at(left, 2700),
+      ],
     });
   }
   const atk = centerOf(root.querySelector(".cb-touch-btn.is-atk"), box);
@@ -52,7 +60,16 @@ export function touchCoachSteps(root: HTMLElement): CoachStep[] {
   if (jmp && spc) {
     steps.push({
       say: "Tombé ? Saut, deux fois, puis Spécial en poussant vers le haut",
-      path: [at(jmp, 0), at(jmp, 250, true), at(jmp, 400), at(jmp, 600, true), at(jmp, 750), at(spc, 1250), at(spc, 1450, true), at(spc, 1750)],
+      path: [
+        at(jmp, 0),
+        at(jmp, 250, true),
+        at(jmp, 400),
+        at(jmp, 600, true),
+        at(jmp, 750),
+        at(spc, 1250),
+        at(spc, 1450, true),
+        at(spc, 1750),
+      ],
     });
   }
   return steps;
