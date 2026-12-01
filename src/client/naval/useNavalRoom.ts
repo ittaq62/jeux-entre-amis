@@ -41,7 +41,14 @@ export function useNavalRoom(code: string) {
     setServerOffset(next.serverNow - Date.now());
     const seat = next.you.seatId;
     const g = next.naval;
-    if (events.length > 0 && document.visibilityState === "visible") playNavalEvents(events, seat, usePrefs.getState().reducedEffects);
+    // Ce qui était déjà visé avant cette mise à jour : une torpille qui le traverse n'en efface pas la marque
+    const before = prev?.naval?.boards;
+    const shotBefore = (owner: string, cell: number) => {
+      const b = before?.find((x) => x.owner === owner);
+      return Boolean(b && (b.hits.includes(cell) || b.misses.includes(cell)));
+    };
+    if (events.length > 0 && document.visibilityState === "visible")
+      playNavalEvents(events, seat, usePrefs.getState().reducedEffects, shotBefore);
     if (!g || !seat) return;
     if (g.phase === "battle" && g.turn === seat && (prev?.naval?.turn !== seat || prev?.naval?.phase !== "battle")) {
       play("sonar", { delay: 650, volume: 0.6 });

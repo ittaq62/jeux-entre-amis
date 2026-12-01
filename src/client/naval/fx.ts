@@ -78,6 +78,16 @@ function hold(board: string, cell: number, ms: number) {
   }, ms);
 }
 
+/**
+ * Les cases qu'un tir révèle, dont le résultat attend donc l'impact. Une torpille traverse aussi des cases déjà visées
+ * (l'eau déjà vue, un navire déjà touché, une épave) : celles-là gardent leur marque pendant le trajet. Les cacher
+ * jusqu'à l'impact faisait disparaître puis revenir leurs croix, et l'épave traversée avec elles.
+ */
+export function revealedCells(e: Extract<NavalEvent, { type: "shot" }>, alreadyShot: (cell: number) => boolean): number[] {
+  const cells = e.weapon === "torpedo" ? [...(e.path ?? []), e.cell] : [e.cell];
+  return [...new Set(cells)].filter((c) => !alreadyShot(c));
+}
+
 export function resetNavalFx() {
   useNavalFx.setState({ items: [], pending: {}, last: null });
   sunkAt.clear();
@@ -85,10 +95,19 @@ export function resetNavalFx() {
 
 /**
  * Joue les événements d'une mise à jour : chaque tir arrive après sa chute, son résultat n'apparaît qu'à l'impact.
- * `me` est le joueur qui regarde, pour doser les sons et les vibrations.
+ * `me` est le joueur qui regarde, pour doser les sons et les vibrations. `shotBefore` dit si une case d'un plateau était
+ * déjà visée avant cette mise à jour (sans elle, toutes les cases d'un tir attendent l'impact).
  */
-export function playNavalEvents(events: NavalEvent[], me: string | null, reduced: boolean) {
+export function playNavalEvents(
+  events: NavalEvent[],
+  me: string | null,
+  reduced: boolean,
+  shotBefore?: (board: string, cell: number) => boolean,
+) {
   let delay = 0;
+  // Les cases visées par les tirs précédents de la même mise à jour
+  const shotNow = new Set<string>();
+  const alreadyShot = (board: string, cell: number) => shotNow.has(`${board}:${cell}`) || (shotBefore?.(board, cell) ?? false);
   for (const e of events) {
     if (e.type === "shot") {
       const mine = e.by === me;
@@ -99,12 +118,12 @@ export function playNavalEvents(events: NavalEvent[], me: string | null, reduced
       if (weapon === "torpedo") {
         play("torpedo", { delay: start, volume: mine || onMe ? 1 : 0.6 });
         addFx({ board: e.target, kind: "torpedo", cell: e.cell, cells: e.path ?? [e.cell], duration: flight + 200 }, start);
-        for (const c of e.path ?? []) if (c !== e.cell) hold(e.target, c, start + flight);
       } else {
         play("cannon", { delay: start, volume: mine ? 0.9 : 0.55 });
         addFx({ board: e.target, kind: "incoming", cell: e.cell, duration: flight }, start);
       }
-      hold(e.target, e.cell, start + flight);
+      for (const c of revealedCells(e, (cell) => alreadyShot(e.target, cell))) hold(e.target, c, start + flight);
+      for (const c of [...(e.path ?? []), e.cell]) shotNow.add(`${e.target}:${c}`);
       const impact = start + flight;
       useNavalFx.setState({
         last: {
