@@ -2,7 +2,6 @@ import confetti from "canvas-confetti";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import type { BricksRoomView } from "../../shared/protocol.ts";
-import { rankingPoints } from "../../shared/ranking.ts";
 import { AdminBadge } from "../components/AdminBadge.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { EloLine } from "../game/EloLine.tsx";
@@ -162,9 +161,6 @@ export function BricksGameOver({ room, onRematch, onLobby, onLeave, onInspect }:
     );
   }
 
-  const placed = ranking.map((id) => ({ id, rank: ranks[id] ?? ranking.length, isBot: seatOf(id)?.kind !== "human" }));
-  const mine = placed.find((p) => p.id === me && !p.isBot);
-  const earned = mine ? rankingPoints(placed, mine) : null;
   const winners = ranking.filter((id) => ranks[id] === 1);
   const winnerTeam = g.mode === "teams" ? g.players.find((p) => p.id === winners[0])?.team : null;
   const names = winners.map((id) => seatOf(id)?.name ?? "?").join(" et ");
@@ -189,14 +185,6 @@ export function BricksGameOver({ room, onRematch, onLobby, onLeave, onInspect }:
               Briques, {g.mode === "duel" ? "en duel" : g.mode === "teams" ? "en équipes" : "en mêlée"}
               {g.settings.series > 1 ? `, en ${g.settings.series} manches gagnantes` : ""}
             </p>
-            {earned !== null &&
-              (earned > 0 ? (
-                <p className="gameover-points">
-                  <strong className="num">+{earned}</strong> points au classement
-                </p>
-              ) : (
-                <p className="gameover-points">Pas de point au classement cette fois.</p>
-              ))}
             <EloLine result={room.results?.[room.you.userId]} />
           </div>
         </div>

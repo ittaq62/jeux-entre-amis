@@ -90,6 +90,8 @@ interface Seat {
   team: Team;
   /** La célébration de ses buts (absent : à sa façon) */
   fete?: FeteId;
+  /** Quand il est entré sur le terrain : arrivé en plein match, ses points se comptent depuis là (absent : dès le départ) */
+  joinedAt?: number;
 }
 
 type TimerKind = "away" | "seatCleanup" | "cleanup" | "tourStart";
@@ -409,6 +411,7 @@ export class CramponsRoom extends DurableObject<Env> {
       autoplay: false,
       disconnectedAt: null,
       team: inTeam(0) <= inTeam(1) ? 0 : 1,
+      joinedAt: Date.now(),
     };
     d.seats.push(seat);
     return seat;
@@ -1107,6 +1110,8 @@ export class CramponsRoom extends DurableObject<Env> {
           name: s.name,
           isBot: false,
           absent: Boolean(s.autoplay),
+          // Entré en plein match : ses points ne comptent que le temps joué
+          joinedAt: s.joinedAt ?? null,
           rank: rankOf(s.team),
           score: m.score[s.team],
           eliminated: false,
@@ -1123,6 +1128,7 @@ export class CramponsRoom extends DurableObject<Env> {
           name: cramponsView(m, d.settings.crampons).teams[t].name,
           isBot: true,
           absent: false,
+          joinedAt: null,
           rank: rankOf(t),
           score: m.score[t],
           eliminated: false,

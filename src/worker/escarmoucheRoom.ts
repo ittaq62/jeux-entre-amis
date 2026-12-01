@@ -151,6 +151,8 @@ interface Seat {
   muzzle?: MuzzleId;
   extra?: ExtraId;
   camo: CamoId;
+  /** Quand il s'est assis : arrivé en pleine partie, ses points se comptent depuis là (absent des tables d'avant) */
+  joinedAt?: number;
 }
 
 type TimerKind = "away" | "seatCleanup" | "cleanup" | "tourStart";
@@ -414,6 +416,7 @@ export class EscarmoucheRoom extends DurableObject<Env> {
       team,
       primary: "fa",
       camo: "usine",
+      joinedAt: Date.now(),
     };
   }
 
@@ -1417,6 +1420,8 @@ export class EscarmoucheRoom extends DurableObject<Env> {
         name: seat?.name ?? "?",
         isBot: seat?.kind !== "human",
         absent: Boolean(seat?.autoplay),
+        // Arrivé en pleine partie (une place libre ou celle d'un bot) : ses points ne comptent que le temps joué
+        joinedAt: seat?.joinedAt ?? null,
         rank: m.ranks?.[i] ?? m.fighters.length,
         score: teams ? m.scores[f.team === 1 ? 1 : 0] : f.stats.kills,
         eliminated: false,

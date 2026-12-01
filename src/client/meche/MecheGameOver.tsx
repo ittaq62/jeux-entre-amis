@@ -3,7 +3,6 @@ import { motion } from "motion/react";
 import { useEffect } from "react";
 import { tableTeamName } from "../../shared/games/teams.ts";
 import type { MecheRoomView } from "../../shared/protocol.ts";
-import { rankingPoints } from "../../shared/ranking.ts";
 import { AdminBadge } from "../components/AdminBadge.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { CrewMark } from "../game/Crews.tsx";
@@ -57,9 +56,6 @@ export function MecheGameOver({ room, onRematch, onLobby, onLeave, onInspect, wa
     return () => clearTimeout(t);
   }, [won, reduced, wait]);
 
-  const placed = ranking.map((id) => ({ id, rank: ranks[id] ?? ranking.length, isBot: seatOf(id)?.kind !== "human" }));
-  const mine = placed.find((p) => p.id === me && !p.isBot);
-  const earned = mine ? rankingPoints(placed, mine) : null;
   const voted = room.rematch.includes(room.you.userId);
   const winTeam = g.teamRanks && g.teams ? g.teams[ranking[0] ?? ""] : undefined;
   const title =
@@ -85,14 +81,6 @@ export function MecheGameOver({ room, onRematch, onLobby, onLeave, onInspect, wa
             <p className="hint" style={{ margin: "4px 0 0" }}>
               {summary}
             </p>
-            {earned !== null &&
-              (earned > 0 ? (
-                <p className="gameover-points">
-                  <strong className="num">+{earned}</strong> points au classement
-                </p>
-              ) : (
-                <p className="gameover-points">Pas de point au classement cette fois.</p>
-              ))}
             <EloLine result={room.results?.[room.you.userId]} />
           </div>
         </div>

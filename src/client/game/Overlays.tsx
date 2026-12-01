@@ -3,7 +3,6 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { tableTeamName } from "../../shared/games/teams.ts";
 import type { RoomView, SeatView } from "../../shared/protocol.ts";
-import { rankingPoints } from "../../shared/ranking.ts";
 import { AdminBadge } from "../components/AdminBadge.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { CardFace } from "../components/Card.tsx";
@@ -143,9 +142,6 @@ export function GameOver({
   const r = g.lastRound;
   const winner = seatAt(ranking[0] ?? "");
   const winTeam = teamRanks && g.teams ? g.teams[ranking[0] ?? ""] : undefined;
-  const placed = ranking.map((id, i) => ({ id, rank: rankOf(id, i), isBot: seatAt(id)?.kind !== "human" }));
-  const mine = placed.find((p) => p.id === me && !p.isBot);
-  const earned = mine ? rankingPoints(placed, mine) : null;
 
   useEffect(() => {
     if (!won || reduced) return;
@@ -174,14 +170,6 @@ export function GameOver({
               {g.settings.variant === "nomercy" ? "No Mercy" : "UNO classique"}
               {g.round > 1 ? `, en ${g.round} manches` : ""}
             </p>
-            {earned !== null &&
-              (earned > 0 ? (
-                <p className="gameover-points">
-                  <strong className="num">+{earned}</strong> points au classement
-                </p>
-              ) : (
-                <p className="gameover-points">Pas de point au classement cette fois.</p>
-              ))}
             <EloLine result={room.results?.[room.you.userId]} />
           </div>
         </div>

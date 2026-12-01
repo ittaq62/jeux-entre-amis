@@ -2,7 +2,6 @@ import confetti from "canvas-confetti";
 import { motion } from "motion/react";
 import { useEffect } from "react";
 import type { NavalRoomView } from "../../shared/protocol.ts";
-import { rankingPoints } from "../../shared/ranking.ts";
 import { AdminBadge } from "../components/AdminBadge.tsx";
 import { EloLine } from "../game/EloLine.tsx";
 import { Avatar } from "../components/Avatar.tsx";
@@ -51,9 +50,6 @@ export function NavalGameOver({ room, onRematch, onLobby, onLeave, onInspect }: 
     return () => clearTimeout(t);
   }, [won, reduced]);
 
-  const placed = ranking.map((id) => ({ id, rank: ranks[id] ?? ranking.length, isBot: seatOf(id)?.kind !== "human" }));
-  const mine = placed.find((p) => p.id === me && !p.isBot);
-  const earned = mine ? rankingPoints(placed, mine) : null;
   const names = winners.map((id) => seatOf(id)?.name ?? "?").join(" et ");
   const title =
     winnerTeam !== null && winnerTeam !== undefined
@@ -78,14 +74,6 @@ export function NavalGameOver({ room, onRematch, onLobby, onLeave, onInspect }: 
               Bataille navale, {g.mode === "duel" ? "en duel" : g.mode === "teams" ? "en équipes" : "en mêlée"}, grille {g.settings.grid}×
               {g.settings.grid}
             </p>
-            {earned !== null &&
-              (earned > 0 ? (
-                <p className="gameover-points">
-                  <strong className="num">+{earned}</strong> points au classement
-                </p>
-              ) : (
-                <p className="gameover-points">Pas de point au classement cette fois.</p>
-              ))}
             <EloLine result={room.results?.[room.you.userId]} />
           </div>
         </div>

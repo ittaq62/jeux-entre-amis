@@ -6,6 +6,7 @@ import { ReportButton } from "../components/ReportButton.tsx";
 import { useTourBridge } from "../tour/bridge.ts";
 import { TourNextNote } from "../tour/TourNextNote.tsx";
 import { EveningLine } from "../components/EveningLine.tsx";
+import { PointsLine } from "../game/EloLine.tsx";
 
 const ROWS: [string, (s: TeamStats, total: TeamStats) => string][] = [
   ["Tirs", (s) => String(s.shots)],
@@ -60,6 +61,8 @@ export function CramponsGameOver({
             {myResult.delta})
           </p>
         )}
+        {/* Les points que le match a rapportés (comptés par le serveur d'après le temps joué) */}
+        <PointsLine result={myResult} className="hint" />
         {v.goals.length > 0 && (
           <ul className="cr-scorers">
             {v.goals.map((g, i) => (

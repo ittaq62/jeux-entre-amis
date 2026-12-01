@@ -31,9 +31,10 @@ const POINTS_HINT =
 
 /**
  * Les points de classement que la partie a rapportés, avec le temps joué (ils le suivent). Rien pour un résultat qui ne
- * les donne pas. À part pour une feuille de fin sans Elo (un service en brigade, par exemple).
+ * les donne pas. À part pour une feuille de fin sans Elo (un service en brigade, par exemple), ou qui écrit son Elo à sa
+ * façon : `className` l'habille alors comme cette ligne-là (« hint »).
  */
-export function PointsLine({ result }: { result: EloResult | null | undefined }) {
+export function PointsLine({ result, className }: { result: EloResult | null | undefined; className?: string }) {
   if (!result || typeof result.points !== "number") return null;
   const minutes = Math.max(0, result.minutes ?? 0);
   // Au-delà du plafond, le temps ne compte plus : on ne dit pas « 1 168 min » pour une table restée ouverte la nuit
@@ -46,7 +47,7 @@ export function PointsLine({ result }: { result: EloResult | null | undefined })
   return (
     // Habillée comme la ligne de l'Elo : les feuilles de fin qui la recolorent (sur fond sombre) recolorent celle-ci aussi
     <motion.p
-      className="gameover-elo gameover-gain"
+      className={className ?? "gameover-elo gameover-gain"}
       title={POINTS_HINT}
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}

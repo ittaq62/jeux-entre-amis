@@ -7,7 +7,7 @@ import type { StarAwardResult } from "../../shared/stars.ts";
 import { AvatarDrawing } from "../components/Avatar.tsx";
 import { EveningLine } from "../components/EveningLine.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
-import { EloLine } from "../game/EloLine.tsx";
+import { EloLine, PointsLine } from "../game/EloLine.tsx";
 import { Stars } from "../stars/Stars.tsx";
 import { useGameStars } from "../stores/stars.ts";
 import { useTourBridge } from "../tour/bridge.ts";
@@ -143,8 +143,8 @@ export function ToqueGameOver({
             <dd className="num">{team.best}</dd>
           </div>
         </dl>
-        {/* En brigade, pas d'Elo : les étoiles font les points */}
-        {view.duel && <EloLine result={room.results?.[room.you.userId]} />}
+        {/* En brigade, pas d'Elo : seulement les points, que font les étoiles (ramenées au temps de service) */}
+        {view.duel ? <EloLine result={room.results?.[room.you.userId]} /> : <PointsLine result={room.results?.[room.you.userId]} />}
         <ol className="tq-over-chefs">
           {view.owners.map((o, i) => {
             const seat = room.seats.find((s) => s.id === o.seat);
