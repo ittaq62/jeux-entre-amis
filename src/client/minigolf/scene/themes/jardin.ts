@@ -267,7 +267,10 @@ export function jardinTheme(): Theme {
     },
     kit,
     ambience: "jardin",
-    tick: (t) => flowWater(water, t),
+    tick: (t, decor) => {
+      flowWater(water, t);
+      if (decor) gardenLife(decor, t);
+    },
     decor: (c, rng) =>
       jardinDecor(c, rng, {
         hedge,
@@ -564,7 +567,97 @@ function jardinDecor(c: Course, rng: () => number, m: Mats): THREE.Group {
   }
   const fm = finials.build();
   if (fm) g.add(fm);
+  // Des papillons, blancs et jaune citron, qui volettent au-dessus des haies et des massifs
+  const flies: Butterfly[] = [];
+  const ground = c.cups[0]?.rim ?? 0;
+  for (let k = 0; k < 7; k++) {
+    const o = new THREE.Group();
+    const wings: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.08), butterflyMat(k % 3 === 0 ? 0xf3e35a : 0xf7f4ea));
+      wing.rotation.x = -Math.PI / 2;
+      wing.position.x = side * 0.04;
+      if (side < 0) wing.scale.x = -1;
+      pivot.add(wing);
+      o.add(pivot);
+      wings.push(pivot);
+    }
+    g.add(o);
+    flies.push({
+      o,
+      wings,
+      c: new THREE.Vector3(
+        box.x0 - 1 + rng() * (box.x1 - box.x0 + 2),
+        ground + 0.5 + rng() * 0.9,
+        box.z0 - 1 + rng() * (box.z1 - box.z0 + 2),
+      ),
+      ph: rng() * 10,
+      rx: 0.6 + rng() * 1.2,
+      rz: 0.6 + rng() * 1.2,
+      sp: 0.22 + rng() * 0.25,
+    });
+  }
+  g.userData.butterflies = flies;
   return g;
+}
+
+interface Butterfly {
+  o: THREE.Object3D;
+  wings: THREE.Object3D[];
+  c: THREE.Vector3;
+  ph: number;
+  rx: number;
+  rz: number;
+  sp: number;
+}
+
+/** Les ailes d'un papillon : deux lobes arrondis, faits une fois par couleur */
+const butterflyMats = new Map<number, THREE.MeshStandardMaterial>();
+function butterflyMat(color: number): THREE.MeshStandardMaterial {
+  let m = butterflyMats.get(color);
+  if (m) return m;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 32;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = "#ffffff";
+  g.beginPath();
+  g.ellipse(15, 12, 12, 10, -0.2, 0, Math.PI * 2);
+  g.ellipse(13, 25, 7, 5, 0.3, 0, Math.PI * 2);
+  g.fill();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  m = new THREE.MeshStandardMaterial({
+    color,
+    map: tex,
+    transparent: true,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+    roughness: 0.6,
+    emissive: new THREE.Color(color),
+    emissiveIntensity: 0.12,
+  });
+  butterflyMats.set(color, m);
+  return m;
+}
+
+/** Les papillons du Jardin : des boucles paresseuses, un battement d'ailes rapide */
+function gardenLife(decor: THREE.Object3D, t: number) {
+  const flies = decor.userData.butterflies as Butterfly[] | undefined;
+  if (!flies) return;
+  for (const b of flies) {
+    const a = t * b.sp + b.ph;
+    const x = b.c.x + Math.sin(a) * b.rx + Math.sin(a * 2.3) * 0.25;
+    const z = b.c.z + Math.cos(a * 0.8) * b.rz;
+    const y = b.c.y + Math.sin(a * 1.7) * 0.25 + Math.sin(t * 7 + b.ph) * 0.03;
+    const dx = x - b.o.position.x;
+    const dz = z - b.o.position.z;
+    b.o.position.set(x, y, z);
+    if (dx * dx + dz * dz > 1e-8) b.o.rotation.y = Math.atan2(dx, dz);
+    const flap = Math.sin(t * 15 + b.ph * 5) * 0.9;
+    b.wings[0]!.rotation.z = flap;
+    b.wings[1]!.rotation.z = -flap;
+  }
 }
 
 /** Les arbres du jardin, faits une fois : trois tilleuls et deux peupliers */
