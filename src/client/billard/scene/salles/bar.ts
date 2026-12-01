@@ -183,6 +183,7 @@ export function bar(touch: boolean): Salle {
     grade: { warm: 0.0, sat: 1.12, vignette: 0.45 },
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(2.6, 1.0, 2.6), look: new THREE.Vector3(-0.6, 0.6, -D) },
+    floor: [W, D],
     spots: [
       { x: W - 1.95, y: FLOOR + 0.78, z: -2.0, yaw: -1.57, sit: true, edge: 0.19 },
       { x: W - 1.95, y: FLOOR + 0.78, z: -1.0, yaw: -1.57, sit: true, edge: 0.19 },

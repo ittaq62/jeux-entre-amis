@@ -102,6 +102,19 @@ interface Person {
   react: { kind: string; at: number; until: number } | null;
   chalkAt: number;
   chalkUntil: number;
+  /** Le mode libre : il se promène (là où son jeu le dit) au lieu d'attendre à sa place ; `local` : c'est moi */
+  free: FreeAt | null;
+  /** Le promeneur d'un autre : quand il a bougé pour la dernière fois (marcher, ou se tenir là) */
+  freeMovedAt: number;
+}
+
+/** Où se tient un joueur qui se promène, vers où il regarde, s'il marche ; `local` : mon personnage (posé tel quel) */
+export interface FreeAt {
+  x: number;
+  z: number;
+  yaw: number;
+  moving: boolean;
+  local: boolean;
 }
 
 const tmpA = new THREE.Vector3();
@@ -342,6 +355,8 @@ export class TablePeople {
           // Compté depuis sa première image (l'horloge est celle de la page : tous frottaient leur craie ensemble)
           chalkAt: NaN,
           chalkUntil: 0,
+          free: null,
+          freeMovedAt: -10,
         };
         this.people.set(info.id, p);
         p.index = i;
@@ -439,6 +454,68 @@ export class TablePeople {
     const t = this.table;
     if (!t) return [1.6, 1.0];
     return [t.lx + t.cushionW + t.rail + 0.32, t.ly + t.cushionW + t.rail + 0.32];
+  }
+
+  /** Le mode libre : où se promène ce joueur ; null, il retourne à sa place (ou à la table, si c'est à lui) */
+  setFree(id: string, at: FreeAt | null) {
+    const p = this.people.get(id);
+    if (!p) return;
+    if (!at) {
+      if (!p.free) return;
+      p.free = null;
+      p.goal = "home";
+      this.walkTo(p, this.homeOf(p, new THREE.Vector3()));
+      return;
+    }
+    if (!p.free) {
+      p.path = [];
+      p.after = null;
+    }
+    p.free = at;
+  }
+
+  isFree(id: string): boolean {
+    return Boolean(this.people.get(id)?.free);
+  }
+
+  /** D'où il part en se levant : devant son siège s'il y est assis, sinon là où il est */
+  standPoint(id: string): { x: number; z: number; yaw: number } | null {
+    const p = this.people.get(id);
+    if (!p) return null;
+    const seat = this.homeOf(p, new THREE.Vector3());
+    const app = this.approachOf(p, new THREE.Vector3());
+    if (app && p.goal === "home" && !p.path.length && p.pos.distanceTo(seat) < 0.3) return { x: app.x, z: app.z, yaw: p.yaw };
+    return { x: p.pos.x, z: p.pos.z, yaw: p.yaw };
+  }
+
+  /** Un pas du promeneur : le mien, posé là où il est ; celui d'un autre, qui marche vers sa dernière place connue */
+  private moveFree(p: Person, dt: number, t: number): boolean {
+    const s = p.free!;
+    p.path = [];
+    p.goal = "home";
+    p.after = null;
+    if (s.local) {
+      p.pos.set(s.x, FLOOR, s.z);
+      p.yaw = s.yaw;
+      return s.moving;
+    }
+    const dx = s.x - p.pos.x,
+      dz = s.z - p.pos.z;
+    const d = Math.hypot(dx, dz);
+    const step = WALK * 1.8 * dt;
+    // Trop loin (un message perdu, une page rechargée) : on le pose, plutôt que de le faire traverser les meubles
+    if (d > 1.5 || d <= step) {
+      p.pos.x = s.x;
+      p.pos.z = s.z;
+    } else {
+      p.pos.x += (dx / d) * step;
+      p.pos.z += (dz / d) * step;
+    }
+    p.pos.y = FLOOR;
+    p.yaw = lerpAngle(p.yaw, s.yaw, 1 - Math.exp(-10 * dt));
+    // Il marche tant qu'il avance à l'écran (un court répit entre deux nouvelles, pour ne pas clignoter)
+    if (d > 0.04) p.freeMovedAt = t;
+    return t - p.freeMovedAt < 0.35;
   }
 
   /** Le point devant son siège (s'il est assis à sa place), sinon null */
@@ -589,78 +666,81 @@ export class TablePeople {
 
     // Où il doit être (le coup qui part le trouve à la table, même s'il n'avait pas fini d'y aller)
     const striking = f.sinceStrike !== null && f.sinceStrike < 0.25;
-    if (isShooter && (f.cue || f.aim) && (f.sinceStrike === null || striking)) {
-      p.goal = "table";
-      p.after = null;
-    } else if (isShooter && f.sinceStrike !== null) {
-      if (p.after === null && f.sinceStrike > 0.25) p.after = t;
-    } else if (!isShooter) {
-      if (p.goal === "table") {
-        p.goal = "home";
-        this.walkTo(p, this.homeOf(p, new THREE.Vector3()));
-      }
-      p.after = null;
-    }
-
-    if (p.goal === "table" && p.after === null && (f.cue || f.aim)) {
-      atTable = this.stance(p, (f.cue ?? f.aim)!);
-      goalPos = atTable.root;
-      goalYaw = atTable.yaw;
-    } else if (p.goal === "table") {
-      goalPos = p.pos.clone();
-      goalYaw = p.yaw;
-    } else {
-      goalPos = this.homeOf(p, new THREE.Vector3());
-      goalYaw = this.homeSpot(p).yaw;
-    }
-    // Un siège : on y va par le point devant, puis on s'assoit en reculant (le dernier pas se fait assis)
-    let settling = false;
-    if (p.goal === "home") {
-      const app = this.approachOf(p, tmpC);
-      if (app) {
-        const reach = app.distanceTo(goalPos);
-        if (p.pos.distanceTo(goalPos) > reach + 0.06 || p.path.length) goalPos = app.clone();
-        else settling = true;
-      }
-    }
-
-    // Y aller : d'un coup (c'est moi qui vise), en marchant (contourner la table), ou en glissant (un petit pas)
-    if (isShooter && atTable && (f.mine || striking)) {
-      p.pos.copy(goalPos);
-      p.yaw = goalYaw;
-      p.path = [];
-    } else if (!settling) {
-      const lastStop = p.path.length ? p.path[p.path.length - 1]! : p.pos;
-      if (lastStop.distanceTo(goalPos) > 0.55) this.walkTo(p, goalPos);
-      else if (p.path.length) p.path[p.path.length - 1]!.copy(goalPos);
-    }
     let walking = false;
-    if (p.path.length) {
-      walking = true;
-      // Le coup part déjà (un bot pressé) : il presse le pas
-      let step = WALK * dt * (isShooter && f.cue ? 3 : 1);
-      while (step > 0 && p.path.length) {
-        const next = p.path[0]!;
-        const d = tmpA.subVectors(next, p.pos);
-        d.y = 0;
-        const len = d.length();
-        if (len <= step) {
-          p.pos.x = next.x;
-          p.pos.z = next.z;
-          step -= len;
-          p.path.shift();
-        } else {
-          p.pos.addScaledVector(d, step / len);
-          p.yaw = lerpAngle(p.yaw, Math.atan2(-d.x, -d.z), 1 - Math.exp(-12 * dt));
-          step = 0;
+    let settling = false;
+    if (p.free) walking = this.moveFree(p, dt, t);
+    else {
+      if (isShooter && (f.cue || f.aim) && (f.sinceStrike === null || striking)) {
+        p.goal = "table";
+        p.after = null;
+      } else if (isShooter && f.sinceStrike !== null) {
+        if (p.after === null && f.sinceStrike > 0.25) p.after = t;
+      } else if (!isShooter) {
+        if (p.goal === "table") {
+          p.goal = "home";
+          this.walkTo(p, this.homeOf(p, new THREE.Vector3()));
+        }
+        p.after = null;
+      }
+
+      if (p.goal === "table" && p.after === null && (f.cue || f.aim)) {
+        atTable = this.stance(p, (f.cue ?? f.aim)!);
+        goalPos = atTable.root;
+        goalYaw = atTable.yaw;
+      } else if (p.goal === "table") {
+        goalPos = p.pos.clone();
+        goalYaw = p.yaw;
+      } else {
+        goalPos = this.homeOf(p, new THREE.Vector3());
+        goalYaw = this.homeSpot(p).yaw;
+      }
+      // Un siège : on y va par le point devant, puis on s'assoit en reculant (le dernier pas se fait assis)
+      if (p.goal === "home") {
+        const app = this.approachOf(p, tmpC);
+        if (app) {
+          const reach = app.distanceTo(goalPos);
+          if (p.pos.distanceTo(goalPos) > reach + 0.06 || p.path.length) goalPos = app.clone();
+          else settling = true;
         }
       }
-      p.pos.y = FLOOR;
-      if (!p.path.length) walking = false;
-    } else {
-      const k = 1 - Math.exp(-9 * dt);
-      p.pos.lerp(goalPos, k);
-      p.yaw = lerpAngle(p.yaw, goalYaw, k);
+
+      // Y aller : d'un coup (c'est moi qui vise), en marchant (contourner la table), ou en glissant (un petit pas)
+      if (isShooter && atTable && (f.mine || striking)) {
+        p.pos.copy(goalPos);
+        p.yaw = goalYaw;
+        p.path = [];
+      } else if (!settling) {
+        const lastStop = p.path.length ? p.path[p.path.length - 1]! : p.pos;
+        if (lastStop.distanceTo(goalPos) > 0.55) this.walkTo(p, goalPos);
+        else if (p.path.length) p.path[p.path.length - 1]!.copy(goalPos);
+      }
+      if (p.path.length) {
+        walking = true;
+        // Le coup part déjà (un bot pressé) : il presse le pas
+        let step = WALK * dt * (isShooter && f.cue ? 3 : 1);
+        while (step > 0 && p.path.length) {
+          const next = p.path[0]!;
+          const d = tmpA.subVectors(next, p.pos);
+          d.y = 0;
+          const len = d.length();
+          if (len <= step) {
+            p.pos.x = next.x;
+            p.pos.z = next.z;
+            step -= len;
+            p.path.shift();
+          } else {
+            p.pos.addScaledVector(d, step / len);
+            p.yaw = lerpAngle(p.yaw, Math.atan2(-d.x, -d.z), 1 - Math.exp(-12 * dt));
+            step = 0;
+          }
+        }
+        p.pos.y = FLOOR;
+        if (!p.path.length) walking = false;
+      } else {
+        const k = 1 - Math.exp(-9 * dt);
+        p.pos.lerp(goalPos, k);
+        p.yaw = lerpAngle(p.yaw, goalYaw, k);
+      }
     }
     m.group.position.copy(p.pos);
     m.group.rotation.y = p.yaw;
@@ -668,7 +748,8 @@ export class TablePeople {
     // Sa posture
     const spot = this.homeSpot(p);
     // Assis dès qu'il recule vers son siège (sans point devant : arrivé sur la place)
-    const sitting = !walking && p.goal === "home" && spot.sit && (settling || p.pos.distanceTo(tmpB.set(spot.x, FLOOR, spot.z)) < 0.05);
+    const sitting =
+      !p.free && !walking && p.goal === "home" && spot.sit && (settling || p.pos.distanceTo(tmpB.set(spot.x, FLOOR, spot.z)) < 0.05);
     const react = p.react && t >= p.react.at && t < p.react.until ? p.react : null;
     if (p.react && t >= p.react.until) p.react = null;
     if (walking) {

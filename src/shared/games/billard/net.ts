@@ -72,6 +72,8 @@ export type BillardClientMessage =
   /** Son jeu a fini de charger la salle (voir loadGate.ts) */
   | { t: "loaded"; gate: number }
   | ({ t: "aim" } & BillardAim)
+  /** Le mode libre : là où je me promène dans la salle (repère de la scène), ou `off` : je retourne à ma place */
+  | { t: "walk"; x?: number; z?: number; yaw?: number; off?: boolean }
   | { t: "look"; look: BillardLook }
   | { t: "team"; team: 0 | 1 }
   | { t: "addBot" }
@@ -89,6 +91,7 @@ export type BillardClientMessage =
 export type BillardServerMessage =
   | { t: "room"; room: BillardRoomView }
   | ({ t: "aim"; id: string } & BillardAim)
+  | { t: "walk"; id: string; x?: number; z?: number; yaw?: number; off?: boolean }
   | { t: "chat"; messages: ChatMessage[]; reset?: boolean }
   | { t: "emote"; seatId: string | null; userId: string; emote: string }
   | { t: "achievements"; unlocks: AchievementUnlock[] }

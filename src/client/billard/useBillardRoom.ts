@@ -15,6 +15,8 @@ import { useSession } from "../stores/session.ts";
 export interface BillardListeners {
   /** Celui qui joue vise, recule sa queue, pose la bille en main */
   onAim?: (id: string, a: BillardAim) => void;
+  /** Le mode libre : un autre se promène dans la salle (null : il retourne à sa place) */
+  onWalk?: (id: string, w: { x: number; z: number; yaw: number } | null) => void;
   /** Une réaction envoyée (au-dessus de son personnage) */
   onEmote?: (seatId: string | null, emote: string) => void;
 }
@@ -63,6 +65,14 @@ export function useBillardRoom(code: string) {
                 break;
               case "aim":
                 listeners.current.onAim?.(msg.id, { dx: msg.dx, dy: msg.dy, a: msg.a, b: msg.b, k: msg.k, px: msg.px, py: msg.py });
+                break;
+              case "walk":
+                listeners.current.onWalk?.(
+                  msg.id,
+                  msg.off || msg.x === undefined || msg.z === undefined || msg.yaw === undefined
+                    ? null
+                    : { x: msg.x, z: msg.z, yaw: msg.yaw },
+                );
                 break;
               case "chat":
                 if (msg.reset) setChat(msg.messages);

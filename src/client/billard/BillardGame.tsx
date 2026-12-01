@@ -137,6 +137,7 @@ export function BillardGame({
       onHud: setHud,
       onPhys: (e, vol) => sfx.phys(e, vol),
       onRoll: (sp) => sfx.roll(sp),
+      onWalk: (w) => send(w ? { t: "walk", ...w } : { t: "walk", off: true }),
       onMoment: (m: Moment) => {
         if (m.k === "strike") sfx.strike(m.p, m.mine);
         else if (m.k === "slow") setSlow(m.on);
@@ -146,6 +147,7 @@ export function BillardGame({
     });
     runtime.current = rt;
     listeners.current.onAim = (id, a) => rt.remoteAim(id, a);
+    listeners.current.onWalk = (id, w) => rt.remoteWalk(id, w);
     let stopped = false;
     rt.holdIntro(!passedRef.current);
     void (async () => {
@@ -159,6 +161,7 @@ export function BillardGame({
     return () => {
       stopped = true;
       listeners.current.onAim = undefined;
+      listeners.current.onWalk = undefined;
       rt.dispose();
       runtime.current = null;
       sfx.stopRoll();
@@ -349,6 +352,10 @@ export function BillardGame({
         </>
       )}
 
+      {/* Le mode libre : se lever et se promener (ou, si c'est à moi, s'éloigner de la table), puis revenir */}
+      {hud?.canStroll && !finished && <StrollButton free={hud.free} myTurn={myTurn} onToggle={() => runtime.current?.setFree(!hud.free)} />}
+      {hud?.free && <StrollPad onStick={(x, y) => runtime.current?.setStick(x, y)} />}
+
       {slow && <div className="bl-slow">Ralenti</div>}
 
       <div className="bl-react">
@@ -522,6 +529,75 @@ export function FineAim({ onTurn }: { onTurn: (d: number) => void }) {
       <div className="bl-fine-ridges" style={{ backgroundPositionX: `${off}px` }} />
       <span className="bl-fine-notch" />
     </div>
+  );
+}
+
+/** Se lever (se promener dans la salle) ou revenir : à sa place, ou viser si c'est à soi */
+export function StrollButton({ free, myTurn, onToggle }: { free: boolean; myTurn: boolean; onToggle: () => void }) {
+  const label = free ? (myTurn ? "Revenir viser" : "Me rasseoir") : myTurn ? "Faire un tour" : "Me lever";
+  return (
+    <button type="button" className={`bl-stroll-btn ${free ? "is-on" : ""}`} onClick={onToggle} aria-pressed={free}>
+      <Icon name={free ? "back" : "user"} size={18} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/**
+ * En se promenant : au doigt, une manette à gauche (le pouce pousse dans la direction où marcher) ; au clavier, ZQSD
+ * ou les flèches. Glisser ailleurs sur l'écran fait tourner le regard (runtime.ts).
+ */
+export function StrollPad({ onStick }: { onStick: (x: number, y: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const id = useRef<number | null>(null);
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const set = (clientX: number, clientY: number) => {
+    const r = ref.current!.getBoundingClientRect();
+    let x = ((clientX - r.left) / r.width) * 2 - 1,
+      y = ((clientY - r.top) / r.height) * 2 - 1;
+    const l = Math.hypot(x, y);
+    if (l > 1) {
+      x /= l;
+      y /= l;
+    }
+    setKnob({ x, y });
+    onStick(x, y);
+  };
+  const end = (e: RPointerEvent<HTMLDivElement>) => {
+    if (id.current !== e.pointerId) return;
+    id.current = null;
+    setKnob({ x: 0, y: 0 });
+    onStick(0, 0);
+  };
+  useEffect(() => () => onStick(0, 0), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      {touch && (
+        <div
+          ref={ref}
+          className="bl-stick"
+          role="application"
+          aria-label="Marcher"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            id.current = e.pointerId;
+            set(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => id.current === e.pointerId && set(e.clientX, e.clientY)}
+          onPointerUp={end}
+          onPointerCancel={end}
+        >
+          <span className="bl-stick-knob" style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
+        </div>
+      )}
+      <p className="bl-tip bl-stroll-tip">
+        {touch
+          ? "Le pouce à gauche pour marcher · glisse ailleurs pour regarder"
+          : "ZQSD ou les flèches pour marcher · glisse pour regarder"}
+      </p>
+    </>
   );
 }
 

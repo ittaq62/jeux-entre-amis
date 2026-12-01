@@ -193,6 +193,7 @@ export function terrasse(touch: boolean): Salle {
     grade: { warm: 0.08, sat: 1.1, vignette: 0.32 },
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(0.5, 1.4, 3.2), look: new THREE.Vector3(0, 0.6, -40) },
+    floor: [W, D],
     spots: [
       { x: -3.9, y: FLOOR + 0.35, z: 1.2, yaw: 1.3, sit: true, edge: 0.65 },
       { x: -3.9, y: FLOOR + 0.35, z: -0.4, yaw: 1.6, sit: true, edge: 0.65 },

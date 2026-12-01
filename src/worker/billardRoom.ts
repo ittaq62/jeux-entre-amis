@@ -556,6 +556,31 @@ export class BillardRoom extends DurableObject<Env> {
         return;
       }
 
+      case "walk": {
+        // Le mode libre : un joueur se promène dans la salle ; les autres le voient marcher (rien ne change à la partie)
+        if (!seat || d.status !== "playing" || !d.match) return;
+        const off = msg.off === true;
+        const ok = [msg.x, msg.z, msg.yaw].every((v) => typeof v === "number" && Number.isFinite(v));
+        if (!off && !ok) return;
+        if (!off && !this.allowMessage(`walk:${userId}`, 80)) return;
+        const r3 = (v: number) => Math.round(v * 1000) / 1000;
+        const clamp = (v: number) => Math.max(-8, Math.min(8, v));
+        const text = JSON.stringify(
+          off
+            ? { t: "walk", id: seat.id, off: true }
+            : { t: "walk", id: seat.id, x: r3(clamp(msg.x!)), z: r3(clamp(msg.z!)), yaw: r3(msg.yaw!) },
+        );
+        for (const other of this.ctx.getWebSockets()) {
+          if (other === ws) continue;
+          try {
+            other.send(text);
+          } catch {
+            // déjà fermée
+          }
+        }
+        return;
+      }
+
       case "look": {
         if (!seat || d.status === "playing" || !isBillardLook(msg.look) || !this.allowMessage(`look:${userId}`, 120)) return;
         const owned = await ownedItems(this.env.DB, userId);

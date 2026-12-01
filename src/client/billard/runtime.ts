@@ -21,6 +21,8 @@ import { DT, HZ, type PhysEvent, type World } from "../../shared/games/billard/p
 import { maxSpeed, playbackRate, startShot, type BallSpot, type Rig, type ShotParams } from "../../shared/games/billard/shot.ts";
 import { buzz, HitStop, Shake } from "../lib/feel.ts";
 import { AimLines } from "./scene/aimLines.ts";
+import { FLOOR } from "./scene/salles/decor.ts";
+import { Stroller, type Disc } from "./stroll.ts";
 import { CUE_TILT } from "./scene/cue.ts";
 import { TablePeople, type CueAt } from "./scene/people.ts";
 import { TableScene, TOUCH } from "./scene/TableScene.ts";
@@ -55,6 +57,16 @@ export interface HudState {
   /** Un ralenti passe */
   slow: boolean;
   fps: number;
+  /** Le mode libre : je me promène ; je peux me lever (j'ai un personnage, la partie se joue) */
+  free: boolean;
+  canStroll: boolean;
+}
+
+/** Où se tient un joueur qui se promène (repère de la scène), vers où il regarde */
+export interface WalkAt {
+  x: number;
+  z: number;
+  yaw: number;
 }
 
 /** Un moment d'un coup, pour le son et l'écran */
@@ -76,6 +88,8 @@ export interface RuntimeOptions {
   onMoment?: (m: Moment) => void;
   /** Ça roule : la vitesse de la bille la plus rapide (pour le grondement) */
   onRoll?: (speed: number) => void;
+  /** Le mode libre : là où je me promène (pour les autres) ; null, je retourne à ma place */
+  onWalk?: (w: WalkAt | null) => void;
 }
 
 interface Replay {
@@ -165,6 +179,14 @@ export class BillardRuntime {
   /** La queue à la table telle qu'on la montre, et là où elle sera (pendant qu'il y va) */
   private tableCue: CueAt | null = null;
   private aimCue: CueAt | null = null;
+  /** Le mode libre : mon promeneur, les touches tenues, la manette tactile, le regard qu'on fait tourner en glissant */
+  private stroll: Stroller | null = null;
+  private keys = new Set<string>();
+  private stick = { x: 0, y: 0 };
+  private look: { id: number; x: number; y: number } | null = null;
+  private walkSent = { at: -10, x: 0, z: 0, yaw: 0 };
+  /** Les autres qui se promènent (leur dernière place reçue) */
+  private walkers = new Map<string, WalkAt & { at: number }>();
 
   constructor(
     host: HTMLElement,
@@ -181,6 +203,8 @@ export class BillardRuntime {
     el.addEventListener("wheel", this.onWheel, { passive: false });
     el.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", this.onKey);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.onBlur);
     try {
       const m = localStorage.getItem("billard-vue");
       if (m === "dessus" || m === "queue") this.mode = m;
@@ -246,12 +270,109 @@ export class BillardRuntime {
       this.call = null;
       this.userCall = false;
       if (v.shooter !== this.o.me) this.remote = null;
+      // C'est à moi : je reviens à la table viser (je peux repartir faire un tour, le chrono tourne)
+      if (v.shooter === this.o.me && this.stroll) this.setFree(false);
       const t = this.defaultAngle();
       if (t !== null && (v.shooter !== this.o.me || !this.lastShooterWasMe(v))) this.angle = t;
       if (v.shooter !== this.o.me && t !== null) this.remoteAngle = t;
       this.tip = { a: 0, b: 0 };
     }
     if (!this.replay) this.showBalls();
+    if (v.phase === "over" && this.stroll) this.setFree(false);
+    // Ceux qui ne jouent plus à la table ne se promènent plus
+    for (const id of this.walkers.keys()) if (!v.players.some((p) => p.id === id)) this.remoteWalk(id, null);
+  }
+
+  // -------------------------------------------------------------------------
+  // Le mode libre
+  // -------------------------------------------------------------------------
+
+  /** Je me lève et me promène (ou, si c'est à moi, je m'éloigne de la table), ou je reviens */
+  setFree(on: boolean) {
+    const me = this.o.me;
+    if (!on) {
+      if (!this.stroll) return;
+      this.stroll = null;
+      this.keys.clear();
+      this.stick = { x: 0, y: 0 };
+      this.look = null;
+      if (me) this.people.setFree(me, null);
+      this.o.onWalk?.(null);
+      this.pushHud(true);
+      return;
+    }
+    const v = this.view;
+    if (this.stroll || !me || !v || !this.canStroll()) return;
+    const sc = this.scene;
+    const boxes = sc.tableBox ? [...sc.furniture, sc.tableBox] : [...sc.furniture];
+    const [hx, hz] = sc.salle?.floor ?? sc.salle?.camBox ?? [3.2, 2.4];
+    const st = new Stroller(boxes, hx, hz);
+    const from = this.people.standPoint(me) ?? { x: 0, z: 2, yaw: 0 };
+    st.place(from.x, from.z, from.yaw, this.strollDiscs());
+    this.stroll = st;
+    this.drag = null;
+    this.pull = 0;
+    this.walkSent.at = -10;
+    this.people.setFree(me, { x: st.x, z: st.z, yaw: st.yaw, moving: false, local: true });
+    this.pushHud(true);
+  }
+
+  /** La manette tactile : où est le pouce (−1 à 1 ; y vers le bas) */
+  setStick(x: number, y: number) {
+    this.stick = { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) };
+  }
+
+  /** Un autre se promène (reçu du serveur) ; null, il retourne à sa place */
+  remoteWalk(id: string, w: WalkAt | null) {
+    if (id === this.o.me) return;
+    if (!w) {
+      this.walkers.delete(id);
+      this.people.setFree(id, null);
+      return;
+    }
+    const prev = this.walkers.get(id);
+    const moving = !prev || Math.hypot(prev.x - w.x, prev.z - w.z) > 0.02;
+    this.walkers.set(id, { ...w, at: now() });
+    this.people.setFree(id, { ...w, moving, local: false });
+  }
+
+  private canStroll(): boolean {
+    const v = this.view;
+    const me = this.o.me;
+    return Boolean(v && me && this.people.has(me) && v.phase !== "intro" && v.phase !== "over" && !this.paused);
+  }
+
+  /** Là où l'on ne passe pas : le coin de celui qui vise (lui, et sa queue derrière lui) */
+  private strollDiscs(): Disc[] {
+    const v = this.view;
+    if (!v || v.shooter === this.o.me || this.walkers.has(v.shooter)) return [];
+    const w = this.people.where(v.shooter);
+    if (!w || !this.people.ready(v.shooter)) return [];
+    const fx = -Math.sin(w.yaw),
+      fz = -Math.cos(w.yaw);
+    return [
+      { x: w.pos.x, z: w.pos.z, r: 0.75 },
+      { x: w.pos.x - fx * 0.9, z: w.pos.z - fz * 0.9, r: 0.45 },
+    ];
+  }
+
+  /** Une image du promeneur : les touches et la manette le font marcher ; les autres le voient (8 fois par seconde) */
+  private stepStroll(dt: number, t: number) {
+    const st = this.stroll!;
+    const k = this.keys;
+    const has = (...codes: string[]) => codes.some((c) => k.has(c));
+    const forward = (has("KeyW", "ArrowUp") ? 1 : 0) - (has("KeyS", "ArrowDown") ? 1 : 0) - this.stick.y;
+    const side = (has("KeyD") ? 1 : 0) - (has("KeyA") ? 1 : 0) + this.stick.x;
+    const turn = ((has("ArrowLeft", "KeyQ") ? 1 : 0) - (has("ArrowRight", "KeyE") ? 1 : 0)) * 2.2;
+    st.step(dt, { forward, side, turn }, this.strollDiscs());
+    const me = this.o.me!;
+    this.people.setFree(me, { x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, local: true });
+    const w = this.walkSent;
+    const changed = Math.hypot(st.x - w.x, st.z - w.z) > 0.03 || Math.abs(st.yaw - w.yaw) > 0.05;
+    if ((changed && t - w.at > 0.12) || t - w.at > 2) {
+      this.walkSent = { at: t, x: st.x, z: st.z, yaw: st.yaw };
+      this.o.onWalk?.({ x: Math.round(st.x * 1000) / 1000, z: Math.round(st.z * 1000) / 1000, yaw: Math.round(st.yaw * 1000) / 1000 });
+    }
   }
 
   private lastShooterWasMe(v: BillardView) {
@@ -363,6 +484,8 @@ export class BillardRuntime {
     window.removeEventListener("pointercancel", this.onUp);
     el.removeEventListener("wheel", this.onWheel);
     window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("keyup", this.onKeyUp);
+    window.removeEventListener("blur", this.onBlur);
     this.lines?.dispose();
     this.people.dispose();
     this.scene.dispose();
@@ -380,7 +503,9 @@ export class BillardRuntime {
 
   private canShoot(): boolean {
     const v = this.view;
-    return Boolean(v && this.o.me && v.phase === "aim" && v.shooter === this.o.me && !this.replay && !this.pending && !this.paused);
+    return Boolean(
+      v && this.o.me && v.phase === "aim" && v.shooter === this.o.me && !this.replay && !this.pending && !this.paused && !this.stroll,
+    );
   }
 
   /** Les billes sur le tapis, comme on les montre (la bille en main posée là où je l'ai mise) */
@@ -697,6 +822,11 @@ export class BillardRuntime {
       const [a, b] = [...this.pointers.values()];
       this.pinch = { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom: this.zoom };
       this.drag = null;
+      this.look = null;
+      return;
+    }
+    if (this.stroll) {
+      this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (!this.canShoot()) return;
@@ -726,6 +856,14 @@ export class BillardRuntime {
       this.zoom = Math.max(0.45, Math.min(2.4, (this.pinch.zoom * this.pinch.d) / Math.max(20, d)));
       return;
     }
+    const lk = this.look;
+    if (lk && lk.id === e.pointerId && this.stroll) {
+      this.stroll.yaw -= (e.clientX - lk.x) * (TOUCH ? 0.007 : 0.005);
+      this.stroll.pitch = Math.max(-0.25, Math.min(0.6, this.stroll.pitch + (e.clientY - lk.y) * 0.004));
+      lk.x = e.clientX;
+      lk.y = e.clientY;
+      return;
+    }
     const d = this.drag;
     if (!d || d.id !== e.pointerId || !this.canShoot()) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) d.moved = true;
@@ -753,6 +891,7 @@ export class BillardRuntime {
   private onUp = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = null;
+    if (this.look?.id === e.pointerId) this.look = null;
     const d = this.drag;
     if (!d || d.id !== e.pointerId) return;
     this.drag = null;
@@ -774,10 +913,28 @@ export class BillardRuntime {
     this.zoom = Math.max(0.45, Math.min(2.4, this.zoom * (1 + e.deltaY * 0.0012)));
   };
 
+  /** Les touches qui font marcher le promeneur (par leur place sur le clavier : ZQSD comme WASD, et les flèches) */
+  private static WALK_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+
+  private onKeyUp = (e: KeyboardEvent) => {
+    this.keys.delete(e.code);
+  };
+
+  private onBlur = () => {
+    this.keys.clear();
+  };
+
   private onKey = (e: KeyboardEvent) => {
-    if (!this.canShoot()) return;
     const tgt = e.target as HTMLElement | null;
-    if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA")) return;
+    if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.isContentEditable)) return;
+    if (this.stroll) {
+      if (BillardRuntime.WALK_KEYS.has(e.code)) {
+        this.keys.add(e.code);
+        e.preventDefault();
+      }
+      return;
+    }
+    if (!this.canShoot()) return;
     const k = e.shiftKey ? 0.001 : 0.008;
     if (e.key === "ArrowLeft") this.angle += k;
     else if (e.key === "ArrowRight") this.angle -= k;
@@ -818,6 +975,7 @@ export class BillardRuntime {
     this.scene.balls?.update(t);
     this.updateAim();
     this.updateCue(t);
+    if (this.stroll) this.stepStroll(dt, t);
     this.updateCamera(dt, t);
     this.updatePeople(t, dt);
     // La secousse se pose sur la caméra le temps de l'image seulement (la caméra garde sa course)
@@ -970,7 +1128,7 @@ export class BillardRuntime {
       b = anim.b;
     } else if (v.phase === "aim" && !this.replay) {
       const mine = v.shooter === this.o.me;
-      if (!mine && !shooter) {
+      if ((!mine && !shooter) || this.walkers.has(v.shooter) || (mine && this.stroll)) {
         cueStick.visible = false;
         return;
       }
@@ -1145,6 +1303,14 @@ export class BillardRuntime {
       if (this.mode === "dessus" || (mine && this.drag?.kind === "place")) top();
       rate = mine ? 9 : 2.5;
     }
+    // Le mode libre : la caméra suit mon personnage, un peu en arrière et au-dessus
+    if (this.stroll) {
+      const c = this.stroll.camera(FLOOR);
+      pos = new THREE.Vector3(...c.pos);
+      look = new THREE.Vector3(...c.look);
+      cam.up.set(0, 1, 0);
+      rate = 10;
+    }
     if (!this.camReady) {
       this.camPos.copy(pos);
       this.camLook.copy(look);
@@ -1215,6 +1381,8 @@ export class BillardRuntime {
       mode: this.mode,
       slow: this.replay?.stage === "slow",
       fps: Math.round(this.scene.fps),
+      free: Boolean(this.stroll),
+      canStroll: this.canStroll(),
     };
     const key = JSON.stringify(h);
     if (!force && key === this.hudKey) return;

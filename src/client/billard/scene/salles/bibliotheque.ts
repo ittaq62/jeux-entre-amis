@@ -346,6 +346,7 @@ export function bibliotheque(touch: boolean): Salle {
     grade: { warm: 0.07, sat: 1.04, vignette: 0.42 },
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(3.6, 1.6, 3.0), look: new THREE.Vector3(-2, 0.8, -D) },
+    floor: [W, D],
     spots: [
       { x: -3.0, y: FLOOR + 0.48, z: -2.5, yaw: 0.6, sit: true, edge: 0.39 },
       { x: 3.0, y: FLOOR + 0.48, z: -2.6, yaw: -0.6, sit: true, edge: 0.39 },

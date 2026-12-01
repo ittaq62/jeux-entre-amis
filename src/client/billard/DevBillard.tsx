@@ -20,7 +20,7 @@ import {
 } from "../../shared/games/billard/match.ts";
 import type { BillardView } from "../../shared/games/billard/net.ts";
 import { isSalle } from "../../shared/games/billard/salles.ts";
-import { FineAim, PowerBar, TipPicker } from "./BillardGame.tsx";
+import { FineAim, PowerBar, StrollButton, StrollPad, TipPicker } from "./BillardGame.tsx";
 import { BillardCoach } from "./coach.tsx";
 import { BillardRuntime, type HudState } from "./runtime.ts";
 import { Board } from "./Scoreboard.tsx";
@@ -75,6 +75,8 @@ export function DevBillard() {
       onHud: setHud,
       onPhys: (e, v) => sfx.phys(e, v),
       onRoll: (s) => sfx.roll(s),
+      // Seul à la table d'essai : ce que les autres recevraient du mode libre, pour les essais
+      onWalk: (w) => ((window as unknown as { __walk: unknown }).__walk = w),
       onMoment: (mo) => {
         if (mo.k === "strike") sfx.strike(mo.p, mo.mine);
         if (mo.k === "result") setText(`${mo.rec.outcome.text}${mo.rec.outcome.sub ? ` · ${mo.rec.outcome.sub}` : ""}`);
@@ -135,6 +137,14 @@ export function DevBillard() {
           <Board v={view} players={NAMES.map((n, i) => ({ id: i === 0 ? "moi" : `bot-${i}`, name: n }))} me="moi" />
         </header>
       )}
+      {hud?.canStroll && (
+        <StrollButton
+          free={hud.free}
+          myTurn={view?.shooter === "moi"}
+          onToggle={() => (window as unknown as { __bl: { rt: BillardRuntime } }).__bl.rt.setFree(!hud.free)}
+        />
+      )}
+      {hud?.free && <StrollPad onStick={(x, y) => (window as unknown as { __bl: { rt: BillardRuntime } }).__bl.rt.setStick(x, y)} />}
       {hud?.canShoot && (
         <>
           <PowerBar

@@ -17,7 +17,9 @@ import { releaseRenderer } from "../../lib/releaseGl.ts";
 import { usePrefs } from "../../stores/prefs.ts";
 import { BallSet } from "./balls.ts";
 import { CueStick } from "./cue.ts";
+import type { Box } from "../stroll.ts";
 import { mergeStatic, type Salle } from "./salles/common.ts";
+import { FLOOR } from "./salles/decor.ts";
 import { salleOf } from "./salles/index.ts";
 import { buildTable, type TableMeshes } from "./tableMesh.ts";
 
@@ -163,6 +165,8 @@ export class TableScene {
       const s = salleOf(id, TOUCH);
       this.salle = s;
       this.lampMeshes = null;
+      // Les meubles, vus d'en haut, pour le mode libre (avant que le décor soit fondu en quelques grands morceaux)
+      this.furniture = furnitureOf(s.root);
       mergeStatic(s.root, (x) => (this.salleBin.push(x), x));
       this.salleRoot.add(s.root);
       this.scene.background = s.background;
@@ -183,6 +187,8 @@ export class TableScene {
     this.tableDef = table;
     this.table = buildTable(table, { ...s.table, cloth: CLOTH_COLORS[dress.cloth] ?? CLOTH_COLORS.vert! }, TOUCH);
     this.scene.add(this.table.group);
+    const tb = new THREE.Box3().setFromObject(this.table.group);
+    this.tableBox = { minX: tb.min.x, maxX: tb.max.x, minZ: tb.min.z, maxZ: tb.max.z };
     // Les billes
     if (this.balls) {
       this.scene.remove(this.balls.group);
@@ -242,6 +248,10 @@ export class TableScene {
       this.cue.visible = cueWas;
     });
   }
+
+  /** Les meubles de la salle et la table, vus d'en haut (le mode libre ne les traverse pas) */
+  furniture: Box[] = [];
+  tableBox: Box | null = null;
 
   /** Les abat-jour de la lampe (on les efface quand la caméra passe au-dessus : vue de dessus) */
   private lampMeshes: THREE.Object3D[] | null = null;
@@ -328,3 +338,26 @@ const GRADE = {
       gl_FragColor = vec4(c, 1.0);
     }`,
 };
+
+/**
+ * Les meubles d'une salle vus d'en haut : la boîte de chaque objet qui touche la hauteur d'un passant (entre le sol, tapis
+ * exclus, et 1,3 m), sauf ce qui couvre toute la salle (sol, plafond, parois rondes)
+ */
+export function furnitureOf(root: THREE.Object3D): Box[] {
+  root.updateMatrixWorld(true);
+  const out: Box[] = [];
+  const b = new THREE.Box3();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (o as THREE.InstancedMesh).isInstancedMesh) return;
+    m.geometry.computeBoundingBox();
+    if (!m.geometry.boundingBox) return;
+    b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+    if (b.max.y < FLOOR + 0.12 || b.min.y > FLOOR + 1.3) return;
+    const w = b.max.x - b.min.x,
+      d = b.max.z - b.min.z;
+    if (w > 2.6 && d > 2.6) return;
+    out.push({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z });
+  });
+  return out;
+}

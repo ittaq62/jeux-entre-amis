@@ -44,6 +44,8 @@ export interface Salle {
   intro: { from: THREE.Vector3; look: THREE.Vector3 };
   /** Où se tiennent ceux qui attendent leur tour */
   spots: Spot[];
+  /** Le sol où l'on peut marcher en mode libre, jusqu'aux murs : demi-largeur (x), demi-profondeur (z) */
+  floor?: [number, number];
   /** Jusqu'où la caméra peut aller du centre (x, z) sans passer les murs ; par défaut 3,2 × 2,4 */
   camBox?: [number, number];
   /** Le son de la salle (voir sfx.ts) */

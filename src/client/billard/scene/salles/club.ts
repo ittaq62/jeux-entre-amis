@@ -230,6 +230,7 @@ export function club(touch: boolean): Salle {
     grade: { warm: 0.06, sat: 1.06, vignette: 0.42 },
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(-3.6, 1.2, -2.6), look: new THREE.Vector3(0, -0.2, 0) },
+    floor: [W, D],
     spots: [
       { x: -1.75, y: FLOOR + 0.48, z: -2.35, yaw: 0.5, sit: true, edge: 0.39 },
       { x: 1.75, y: FLOOR + 0.48, z: -2.35, yaw: -0.5, sit: true, edge: 0.39 },

@@ -122,6 +122,7 @@ export function loft(touch: boolean): Salle {
     grade: { warm: 0.01, sat: 1.06, vignette: 0.38 },
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(-3.8, 1.5, 3.0), look: new THREE.Vector3(2, 1.2, 3.8) },
+    floor: [W, D],
     spots: [
       { x: -2.8, y: FLOOR + 0.5, z: -2.85, yaw: 0, sit: true, edge: 0.4 },
       { x: -2.0, y: FLOOR + 0.5, z: -2.85, yaw: 0, sit: true, edge: 0.4 },

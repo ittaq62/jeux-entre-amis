@@ -206,6 +206,7 @@ export function serre(touch: boolean): Salle {
     grade: { warm: 0.06, sat: 1.08, vignette: 0.38 },
     lamps: lamp.lamps,
     intro: { from: new THREE.Vector3(-4.0, 2.6, 2.8), look: new THREE.Vector3(3, 2.5, -3) },
+    floor: [W, D],
     spots: [
       { x: -2.9, y: FLOOR + 0.48, z: -2.9, yaw: 0, sit: true, edge: 0.23 },
       { x: -2.3, y: FLOOR + 0.48, z: -2.9, yaw: 0, sit: true, edge: 0.23 },
