@@ -178,7 +178,6 @@ export function CourGame({
           </div>
         )}
         <div className="cg-top-right">
-          <SoundButton className="btn btn-sm btn-ghost cg-icon-btn" />
           {/* Les règles, à portée de main pendant toute la partie (le bouton commun des jeux ; la partie continue) */}
           <RulesButton
             className="btn btn-sm btn-ghost cg-icon-btn"
@@ -189,6 +188,7 @@ export function CourGame({
           >
             <HowToPlay focus={ep} />
           </RulesButton>
+          <SoundButton className="btn btn-sm btn-ghost cg-icon-btn" />
           <button className="btn btn-sm btn-ghost cg-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
             {unread > 0 && <span className="cg-unread">{unread}</span>}

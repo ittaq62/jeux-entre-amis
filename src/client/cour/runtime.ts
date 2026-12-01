@@ -501,6 +501,9 @@ export class CourRuntime {
     this.onKey = (e: KeyboardEvent) => {
       if (e.repeat || (e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
       const down = e.type === "keydown";
+      // Une fenêtre ouverte par-dessus (les règles) : ses touches sont à elle. On laisse passer les touches relâchées,
+      // pour qu'une touche tenue au moment d'ouvrir (ZQSD) ne fasse pas courir sans fin derrière la fenêtre
+      if (down && document.querySelector(".modal-backdrop")) return;
       if (down && (e.code === "Enter" || e.code === "Escape") && this.m && this.m.phase !== "play") {
         this.skip();
         return;
