@@ -323,9 +323,7 @@ export function CramponsLobby({ room, send, unread, onOpenChat, onLeave, onBackT
     formations[t] = f;
     update({ formations });
   };
-  const drawLabel =
-    s.draw === "penalties" ? "tirs au but si égalité" : s.draw === "extra" ? "prolongations si égalité" : "match nul possible";
-  const summary = [`${home.short} contre ${away.short}`, `${s.side} joueurs par équipe`, `2 × ${s.halfMinutes} min`, drawLabel].join(" · ");
+  const summary = cramponsSummary(s, home.short, away.short);
   return (
     <TableLobby
       room={room}
@@ -525,6 +523,13 @@ export function CramponsLobby({ room, send, unread, onOpenChat, onLeave, onBackT
   );
 }
 
+/** Les règles de la table en une ligne : à côté du coup d'envoi au salon, et en tête des règles pendant le match */
+export function cramponsSummary(s: CramponsConfig, home: string, away: string): string {
+  const drawLabel =
+    s.draw === "penalties" ? "tirs au but si égalité" : s.draw === "extra" ? "prolongations si égalité" : "match nul possible";
+  return [`${home} contre ${away}`, `${s.side} joueurs par équipe`, `2 × ${s.halfMinutes} min`, drawLabel].join(" · ");
+}
+
 /** Les quatre directions, rassemblées sur une ligne de l'aide */
 const MOVES: ActionId[] = ["up", "left", "down", "right"];
 
@@ -538,7 +543,7 @@ const DRAW_HELP: Record<CramponsConfig["draw"], string> = {
  * Comment jouer : le but, puis les touches réglées sur cet appareil (celles du match, qui les rappelle à l'écran), et
  * les réglages du match pour les changer avant le coup d'envoi.
  */
-function CramponsHelp({ draw }: { draw: CramponsConfig["draw"] }) {
+export function CramponsHelp({ draw }: { draw: CramponsConfig["draw"] }) {
   const [settings, setSettings] = useState<CramponsSettings>(loadSettings);
   const [open, setOpen] = useState(false);
   const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;

@@ -938,6 +938,20 @@ kbd {
 }
 
 /* Dans l'aide ouverte pendant le match : à lui de jouer la remise en jeu */
+/* Les règles pendant le match (dans la fenêtre commune des règles) : hors-jeu, fautes et cartons, remises en jeu */
+.cr-rules-match h3 {
+  margin: 0 0 6px;
+}
+
+.cr-rules-match ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.45;
+}
+
 .cr-howto-turn {
   margin: 0;
   padding: 8px 12px;

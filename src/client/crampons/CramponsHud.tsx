@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { HALF_L, HALF_W } from "../../shared/games/crampons/pitch.ts";
+import { LEVEL_NAMES, type CramponsConfig } from "../../shared/games/crampons/view.ts";
 import { keyLabel, type ActionId, type Bindings, type TouchPad } from "./bindings.ts";
 import type { Scheme } from "./controls.ts";
 import { traceTeamShape } from "./teamMarks.tsx";
@@ -133,6 +134,28 @@ export function Radar({
     g.fill();
   }, [data, ballX, ballZ, colors, marks]);
   return <canvas ref={ref} className="cr-radar" width={260} height={168} aria-hidden="true" />;
+}
+
+/**
+ * Ce qui se passe pendant le match, d'après les réglages de la table (la durée et l'égalité sont dans la ligne de la
+ * table et dans « Comment jouer ») : dans la fenêtre des règles, à relire à tout moment
+ */
+export function MatchRules({ cfg }: { cfg: CramponsConfig }) {
+  return (
+    <div className="cr-rules-match">
+      <h3>Pendant le match</h3>
+      <ul>
+        <li>{cfg.offside ? "Hors-jeu sifflé : coup franc pour l'autre équipe." : "Pas de hors-jeu."}</li>
+        <li>
+          {cfg.fouls
+            ? "Une faute donne un coup franc, ou un penalty dans la surface. Jaune pour un tacle par derrière, une occasion cassée ou le gardien qui fauche ; rouge pour le dernier défenseur. Deux jaunes, c'est l'exclusion."
+            : "Pas de fautes ni de cartons."}
+        </li>
+        <li>Touche, corner, coup franc : quand « À toi ! » s'affiche, tu as 8 secondes pour la jouer, sinon l'ordinateur la joue.</li>
+        <li>L'ordinateur joue au niveau {LEVEL_NAMES[cfg.level] ?? ""}.</li>
+      </ul>
+    </div>
+  );
 }
 
 /** L'aide, affichée au premier match et accessible à tout moment */

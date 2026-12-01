@@ -10,6 +10,7 @@ import type { CramponsView } from "../../shared/games/crampons/view.ts";
 import type { CramponsClientMessage, CramponsRoomView } from "../../shared/protocol.ts";
 import { Icon } from "../components/Icon.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { SoundButton, SoundToggle } from "../components/SoundSettings.tsx";
 import { CRAMPONS_SOUNDS, play, preloadSounds, soundsLoaded } from "../lib/sound.ts";
 import { buzz } from "../lib/feel.ts";
@@ -27,7 +28,8 @@ import { useTourBridge } from "../tour/bridge.ts";
 import { THROUGH_HOLD_MS, type GameButton } from "./controls.ts";
 import { CramponsGameOver } from "./CramponsGameOver.tsx";
 import { loadSettings, saveSettings, type CramponsSettings } from "./bindings.ts";
-import { HowTo, KeyHints, mainKey, Radar } from "./CramponsHud.tsx";
+import { HowTo, KeyHints, MatchRules, mainKey, Radar } from "./CramponsHud.tsx";
+import { CramponsHelp, cramponsSummary } from "./CramponsLobby.tsx";
 import { SettingsPanel } from "./CramponsSettings.tsx";
 import { Commentator } from "./commentary.ts";
 import { MatchRuntime, type HudState } from "./runtime.ts";
@@ -771,9 +773,15 @@ export function CramponsMatch({
         <button className="cr-mini" onClick={() => setPanel(true)} aria-label="Réglages" title="Réglages">
           <Icon name="settings" size={18} />
         </button>
-        <button className="cr-mini" onClick={() => setHelp(true)} aria-label="Comment jouer" title="Comment jouer">
-          ?
-        </button>
+        {/* Les règles, même en plein match (le bouton commun à tous les jeux) : la partie continue pendant qu'on les lit */}
+        <RulesButton
+          className="cr-mini"
+          summary={cramponsSummary(room.settings.crampons, view.teams[0].short, view.teams[1].short)}
+          drawn={<DrawnRulesNote room={room} />}
+        >
+          <MatchRules cfg={room.settings.crampons} />
+          <CramponsHelp draw={room.settings.crampons.draw} />
+        </RulesButton>
         <ReportButton
           look="icon"
           className="cr-mini"
