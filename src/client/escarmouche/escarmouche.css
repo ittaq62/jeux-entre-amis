@@ -901,6 +901,18 @@ html:has(.esc-root) body {
   font-size: 12px;
 }
 
+/* Le bouton « i » des règles, de la hauteur des autres */
+.esc-mini-icon {
+  display: inline-grid;
+  place-items: center;
+  padding: 4px 8px;
+}
+
+.esc-mini-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
 .esc-rotate {
   position: absolute;
   inset: 0;

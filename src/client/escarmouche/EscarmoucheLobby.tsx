@@ -1,6 +1,6 @@
 import { CAMO_BY_ID, CAMOS, type CamoId } from "../../shared/games/escarmouche/camos.ts";
 import { UNIFORM_BY_ID, UNIFORMS, type UniformId } from "../../shared/games/escarmouche/uniforms.ts";
-import { MAP_IDS, MAP_NAMES, type MapId } from "../../shared/games/escarmouche/maps.ts";
+import { isSmallMap, MAP_IDS, MAP_NAMES, SMALL_MAP_IDS, SMALL_MAP_MAX, type MapId } from "../../shared/games/escarmouche/maps.ts";
 import {
   ARSENAL_NAMES,
   DEFAULT_SETTINGS,
@@ -33,8 +33,9 @@ import { applyDrawnRules } from "../../shared/randomRules.ts";
 import { attachmentItem, camoItem, uniformItem, weaponItem } from "../../shared/shop.ts";
 import { toast } from "../lib/toast.ts";
 import { Avatar } from "../components/Avatar.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { Check, Options } from "../components/ui.tsx";
-import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
 import { TableLobby, TableSize } from "../game/TableLobby.tsx";
 import { usePrefs } from "../stores/prefs.ts";
 import { useMyItems } from "../stores/shop.ts";
@@ -371,6 +372,58 @@ function EscarmoucheHelp({ mode, hardcore }: { mode: Mode; hardcore: boolean }) 
   );
 }
 
+/** Les règles de la table en une ligne (« Match à mort · Le Cloître · 8 min ou 25 éliminations · … ») */
+function escarmoucheSummary(s: EscarmoucheSettings): string {
+  const info = MODE_INFO[s.mode];
+  return [
+    info.name,
+    s.map === "hasard" ? "carte au hasard" : MAP_NAMES[s.map].name,
+    `${s.minutes} min ou ${goalOf(s)} ${info.unit}`,
+    s.arsenal !== "libre" ? ARSENAL_NAMES[s.arsenal].toLowerCase() : null,
+    s.hardcore ? "sans filet" : null,
+    s.night ? "de nuit" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * « Règles » pendant le combat : le bouton de toutes les tables (RulesButton), avec les règles du combat en cours (sa
+ * carte, même tirée au hasard, et ses règles tirées au sort), ton camp, puis le même « Comment jouer » qu'au salon.
+ */
+export function EscarmoucheRulesButton({
+  room,
+  className,
+  open,
+  onOpenChange,
+}: {
+  room: EscarmoucheRoomView;
+  className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const s =
+    room.escarmouche?.settings ??
+    applyDrawnRules("escarmouche", { ...DEFAULT_SETTINGS, ...room.settings.escarmouche }, DEFAULT_SETTINGS, tableDraw(room));
+  const info = MODE_INFO[s.mode];
+  const mine = room.escarmouche?.fighters.find((f) => f.id === room.you.seatId);
+  const teams = info.teams
+    ? `${TEAM_NAMES[0]} contre ${TEAM_NAMES[1]}${mine ? ` : tu es chez les ${TEAM_NAMES[mine.team === 1 ? 1 : 0]}` : ""}.`
+    : null;
+  return (
+    <RulesButton
+      summary={escarmoucheSummary(s)}
+      drawn={<DrawnRulesNote room={room} />}
+      teams={teams}
+      className={className}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <EscarmoucheHelp mode={s.mode} hardcore={s.hardcore} />
+    </RulesButton>
+  );
+}
+
 /** Le salon d'une table d'Escarmouche : le salon commun, l'arsenal de chacun et les règles de la partie. */
 export function EscarmoucheLobby({ room, send, ...rest }: Props) {
   const s = applyDrawnRules("escarmouche", { ...DEFAULT_SETTINGS, ...room.settings.escarmouche }, DEFAULT_SETTINGS, tableDraw(room));
@@ -382,16 +435,7 @@ export function EscarmoucheLobby({ room, send, ...rest }: Props) {
   // L'arsenal n'existe que pour un soldat assis : sinon, pas d'onglet « Skin »
   const armed = room.you.seatId !== null && Boolean(room.arsenal[room.you.seatId]);
 
-  const summary = [
-    info.name,
-    s.map === "hasard" ? "carte au hasard" : MAP_NAMES[s.map].name,
-    `${s.minutes} min ou ${goalOf(s)} ${info.unit}`,
-    s.arsenal !== "libre" ? ARSENAL_NAMES[s.arsenal].toLowerCase() : null,
-    s.hardcore ? "sans filet" : null,
-    s.night ? "de nuit" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = escarmoucheSummary(s);
 
   return (
     <TableLobby
@@ -438,10 +482,16 @@ export function EscarmoucheLobby({ room, send, ...rest }: Props) {
               value={s.map}
               disabled={!isHost}
               onChange={(map) => update({ map })}
-              options={[{ value: "hasard", label: "Au hasard" }, ...MAP_IDS.map((id) => ({ value: id, label: MAP_NAMES[id].name }))]}
+              options={[
+                { value: "hasard", label: "Au hasard" },
+                ...MAP_IDS.filter((id) => !isSmallMap(id)).map((id) => ({ value: id, label: MAP_NAMES[id].name })),
+                ...SMALL_MAP_IDS.map((id) => ({ value: id, label: `${MAP_NAMES[id].name} (petite)` })),
+              ]}
             />
             <p className="hint" style={{ margin: 0 }}>
-              {s.map === "hasard" ? "Une carte tirée au sort à chaque partie." : MAP_NAMES[s.map].blurb}
+              {s.map === "hasard"
+                ? `Une carte tirée au sort à chaque partie : une petite jusqu'à ${SMALL_MAP_MAX} soldats (bots compris), une grande au-delà.`
+                : MAP_NAMES[s.map].blurb}
             </p>
           </div>
 

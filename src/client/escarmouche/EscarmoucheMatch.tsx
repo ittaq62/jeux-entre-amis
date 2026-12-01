@@ -16,7 +16,7 @@ import { useMyItems } from "../stores/shop.ts";
 import { useTourBridge } from "../tour/bridge.ts";
 import { TourNextNote } from "../tour/TourNextNote.tsx";
 import { EveningLine } from "../components/EveningLine.tsx";
-import { TEAM_NAMES } from "./EscarmoucheLobby.tsx";
+import { EscarmoucheRulesButton, TEAM_NAMES } from "./EscarmoucheLobby.tsx";
 import { BattleRuntime, type HudState } from "./runtime.ts";
 import { TEAM_HEX } from "./scene/EscScene.ts";
 import type { BattleListeners } from "./useEscarmoucheRoom.ts";
@@ -536,6 +536,8 @@ export function EscarmoucheMatch({ room, send, listeners, serverOffset, unread, 
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
   const [sound, setSound] = useState(false);
+  // Les règles, ouvertes du bouton « i » en haut à gauche ou de la pause
+  const [rules, setRules] = useState(false);
   const inTour = Boolean(useTourBridge());
   const [board, setBoard] = useState(false);
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -601,9 +603,14 @@ export function EscarmoucheMatch({ room, send, listeners, serverOffset, unread, 
 
   useEffect(() => {
     const r = rt.current;
-    if (r) r.controls.paused = menu || over;
+    if (r) r.controls.paused = menu || over || rules;
     if (over) r?.controls.unlock();
-  }, [menu, over]);
+  }, [menu, over, rules]);
+
+  // La partie finie, la fenêtre des règles se referme (elle ne se rouvrira pas toute seule à la revanche)
+  useEffect(() => {
+    if (over) setRules(false);
+  }, [over]);
 
   useEffect(() => {
     const onResize = () => setPortrait(window.innerHeight > window.innerWidth);
@@ -632,6 +639,21 @@ export function EscarmoucheMatch({ room, send, listeners, serverOffset, unread, 
     unlockAudio();
     if (!touch) rt.current?.controls.lock();
   };
+  // Les règles se lisent par-dessus le combat (qui continue) ; « Retour à la partie » y ramène, la souris reprise
+  const openRules = () => {
+    setMenu(false);
+    setSettings(false);
+    setSound(false);
+    setRules(true);
+  };
+  const toggleRules = (open: boolean) => {
+    if (open) openRules();
+    else {
+      setRules(false);
+      resume();
+    }
+  };
+  const rulesButton = <EscarmoucheRulesButton room={room} className="esc-mini esc-mini-icon" open={rules} onOpenChange={toggleRules} />;
 
   const h = hud;
   const teams = isTeamMode(v.mode);
@@ -1021,10 +1043,11 @@ export function EscarmoucheMatch({ room, send, listeners, serverOffset, unread, 
           <button className="esc-mini" onClick={() => setMenu(true)} aria-label="Menu">
             Menu
           </button>
+          {rulesButton}
         </div>
       )}
       {!touch && !over && !menu && (
-        // Au PC, le menu se voit aussi : un bouton (et Échap, qui rend la souris)
+        // Au PC, le menu se voit aussi : un bouton (et Échap, qui rend la souris), et les règles à côté
         <div className="esc-touch-top">
           <button
             className="esc-mini"
@@ -1036,6 +1059,7 @@ export function EscarmoucheMatch({ room, send, listeners, serverOffset, unread, 
           >
             Menu <kbd>Échap</kbd>
           </button>
+          {rulesButton}
         </div>
       )}
       {touch && portrait && !over && <div className="esc-rotate">Tourne ton téléphone pour jouer couché</div>}
@@ -1065,6 +1089,9 @@ export function EscarmoucheMatch({ room, send, listeners, serverOffset, unread, 
                 </button>
                 <button className="btn" onClick={() => setSound(true)}>
                   Son
+                </button>
+                <button className="btn" onClick={openRules}>
+                  Règles
                 </button>
                 <button className="btn" onClick={onOpenChat}>
                   Discussion{unread > 0 ? ` (${unread})` : ""}
