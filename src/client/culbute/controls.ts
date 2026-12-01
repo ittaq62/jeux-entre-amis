@@ -122,8 +122,16 @@ export class CulbuteControls {
     this.held.add(code);
   }
 
+  /**
+   * Les commandes se taisent : le jeu les a mises en pause (menu, règles…), ou une fenêtre du site est ouverte par-dessus
+   * le combat (les règles, un succès…) : le combattant ne bouge pas derrière elle
+   */
+  private get muted(): boolean {
+    return this.paused || Boolean(globalThis.document?.querySelector?.(".modal-backdrop"));
+  }
+
   private onKeyDown = (e: KeyboardEvent) => {
-    if (this.paused || !this.byCode.has(e.code)) return;
+    if (this.muted || !this.byCode.has(e.code)) return;
     const el = document.activeElement;
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) return;
     e.preventDefault();
@@ -136,7 +144,7 @@ export class CulbuteControls {
 
   private onMouseDown = (e: MouseEvent) => {
     const code = `Mouse${e.button}`;
-    if (this.paused || !this.byCode.has(code)) return;
+    if (this.muted || !this.byCode.has(code)) return;
     if (e.target instanceof Element && e.target.closest(UI)) return;
     // Pas de défilement automatique (molette) ni de sélection de texte pendant le combat
     e.preventDefault();
@@ -172,7 +180,7 @@ export class CulbuteControls {
 
   /** Le clic droit sert au combat : pas de menu du navigateur, sauf sur l'interface */
   private onContextMenu = (e: MouseEvent) => {
-    if (this.paused || !this.byCode.has("Mouse2")) return;
+    if (this.muted || !this.byCode.has("Mouse2")) return;
     if (e.target instanceof Element && e.target.closest(UI)) return;
     e.preventDefault();
   };
@@ -202,7 +210,8 @@ export class CulbuteControls {
 
   /** La commande de cette image */
   sample(): Input {
-    if (this.paused) {
+    // (la manette et les boutons tactiles aussi : rien ne part derrière une fenêtre)
+    if (this.muted) {
       this.tapped.clear();
       this.touch.taps = 0;
       return { x: 0, y: 0, held: 0, pressed: 0 };

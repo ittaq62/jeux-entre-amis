@@ -5,13 +5,15 @@ import { ARENAS, type ArenaId } from "../../shared/games/culbute/arenas.ts";
 import type { FightEvent, FightSettings, HazardKind } from "../../shared/games/culbute/model.ts";
 import type { CulbuteClientMessage, CulbuteRoomView } from "../../shared/games/culbute/net.ts";
 import { MODE_NAMES, type CulbuteConfig, type CulbuteView } from "../../shared/games/culbute/view.ts";
-import { TOUR_TEAM_COLORS } from "../../shared/tour.ts";
+import { TOUR_TEAM_COLORS, TOUR_TEAMS } from "../../shared/tour.ts";
 import { AvatarDrawing } from "../components/Avatar.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { MenuSound, SoundToggle } from "../components/SoundSettings.tsx";
 import { FirstSecondsPanel } from "../game/FirstSecondsPanel.tsx";
 import { GameLoading, loadingShown, type LoadingTheme } from "../game/GameLoading.tsx";
+import { DrawnRulesNote } from "../game/RandomRules.tsx";
 import { buzz } from "../lib/feel.ts";
 import { watchFirstSeconds } from "../lib/firstSeconds.ts";
 import { useGateClock, useLoadedSignal } from "../lib/loadGate.ts";
@@ -57,7 +59,14 @@ const SOUNDS: SoundName[] = [
   "bolidesSpring",
 ];
 
-/** Les règles du combat en cours, en une phrase (l'aide les rappelle, pendant le combat aussi) */
+/** Les équipes du combat en cours, pour les règles */
+function teamsLine(c: FightSettings): string {
+  return `les ${TOUR_TEAMS[0]} contre les ${TOUR_TEAMS[1]}, et l'équipe qui garde quelqu'un en jeu gagne${
+    c.friendlyFire ? " ; les coups entre coéquipiers comptent" : " ; on ne frappe pas ses coéquipiers"
+  }.`;
+}
+
+/** Les règles du combat en cours, en une phrase (le bouton Règles les rappelle, pendant le combat aussi) */
 function rulesLine(c: FightSettings, arena: string): string {
   const mode =
     c.mode === "vies"
@@ -71,7 +80,6 @@ function rulesLine(c: FightSettings, arena: string): string {
     ARENAS[arena as ArenaId]?.name ?? null,
     items,
     c.events !== false ? "la vie de l'arène" : null,
-    c.teams ? (c.friendlyFire ? "en équipes, coups entre coéquipiers" : "en équipes") : null,
     c.lune ? "sur la lune" : null,
   ]
     .filter(Boolean)
@@ -544,15 +552,18 @@ export function CulbuteFight({
             <Icon name="chat" size={18} />
             {unread > 0 && <span className="cb-unread">{unread}</span>}
           </button>
-          {/* Les règles et les commandes, d'un geste, même en plein combat (aussi dans le menu) */}
-          <button
+          {/* Les règles, d'un geste, même en plein combat (le bouton commun à tous les jeux ; aussi dans le menu) : tant
+              qu'elles sont ouvertes, les commandes du combat se taisent (voir setPaused) */}
+          <RulesButton
             className="btn btn-sm btn-ghost cb-icon-btn"
-            onClick={() => (setHelp(true), setMenu(false))}
-            aria-label="Comment jouer et les règles du combat"
-            title="Comment jouer"
+            summary={rulesLine(view.config, view.arena)}
+            drawn={<DrawnRulesNote room={room} />}
+            teams={view.config.teams ? teamsLine(view.config) : null}
+            open={help}
+            onOpenChange={(open) => (setHelp(open), setMenu(false))}
           >
-            <Icon name="info" size={18} />
-          </button>
+            <HowToPlay settings={settings} />
+          </RulesButton>
           <button className="btn btn-sm btn-ghost cb-icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu}>
             <Icon name="menu" size={18} />
           </button>
@@ -690,21 +701,6 @@ export function CulbuteFight({
           <button className="menu-item is-danger" onClick={onLeave}>
             <Icon name="door" size={18} /> {bridge ? "Quitter la tournée" : "Quitter la table"}
           </button>
-        </div>
-      )}
-
-      {help && (
-        <div className="cb-help-backdrop" onClick={() => setHelp(false)}>
-          <div className="panel panel-pad cb-help" onClick={(e) => e.stopPropagation()}>
-            <h2>Comment jouer</h2>
-            <p className="cb-help-rules">
-              <strong>Ce combat</strong> · {rulesLine(view.config, view.arena)}
-            </p>
-            <HowToPlay settings={settings} />
-            <button className="btn btn-primary" onClick={() => setHelp(false)}>
-              Compris
-            </button>
-          </div>
         </div>
       )}
 
