@@ -12,10 +12,12 @@ import { Avatar } from "../components/Avatar.tsx";
 import { EveningLine } from "../components/EveningLine.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { MenuSound, SoundButton } from "../components/SoundSettings.tsx";
 import { EloLine } from "../game/EloLine.tsx";
 import { FirstSecondsPanel } from "../game/FirstSecondsPanel.tsx";
 import { GameLoading, loadingShown, type LoadingTheme } from "../game/GameLoading.tsx";
+import { DrawnRulesNote } from "../game/RandomRules.tsx";
 import { watchFirstSeconds } from "../lib/firstSeconds.ts";
 import { useGateClock, useLoadedSignal } from "../lib/loadGate.ts";
 import { nextFrame } from "../lib/prepare.ts";
@@ -25,6 +27,7 @@ import { useTourBridge } from "../tour/bridge.ts";
 import { TourNextNote } from "../tour/TourNextNote.tsx";
 import { Controls } from "./CourControls.tsx";
 import { HowToPlay } from "./CourHelp.tsx";
+import { courSummary } from "./CourLobby.tsx";
 import { CourRuntime, type HudState } from "./runtime.ts";
 import * as sfx from "./sfx.ts";
 import type { CourListeners } from "./useCourRoom.ts";
@@ -121,8 +124,8 @@ export function CourGame({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    runtime.current?.setPaused(menu || help);
-  }, [menu, help]);
+    runtime.current?.setPaused(menu);
+  }, [menu]);
 
   // La musique qui va avec l'étape
   const ep: EpreuveId | null = m.program[m.round] ?? null;
@@ -176,15 +179,16 @@ export function CourGame({
         )}
         <div className="cg-top-right">
           <SoundButton className="btn btn-sm btn-ghost cg-icon-btn" />
-          {/* Les règles, à portée de main pendant toute la partie (l'épreuve en cours en premier) */}
-          <button
-            className="btn btn-sm btn-ghost cg-icon-btn cg-rules-btn"
-            onClick={() => setHelp(true)}
-            aria-label="Les règles"
-            title="Les règles"
+          {/* Les règles, à portée de main pendant toute la partie (le bouton commun des jeux ; la partie continue) */}
+          <RulesButton
+            className="btn btn-sm btn-ghost cg-icon-btn"
+            summary={room.campaign ? null : courSummary(m.cfg)}
+            drawn={<DrawnRulesNote room={room} />}
+            open={help}
+            onOpenChange={setHelp}
           >
-            ?
-          </button>
+            <HowToPlay focus={ep} />
+          </RulesButton>
           <button className="btn btn-sm btn-ghost cg-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
             {unread > 0 && <span className="cg-unread">{unread}</span>}
@@ -339,18 +343,6 @@ export function CourGame({
           <button className="menu-item is-danger" onClick={onLeave}>
             <Icon name="door" size={18} /> {bridge ? "Quitter la tournée" : "Quitter la cour"}
           </button>
-        </div>
-      )}
-
-      {help && (
-        <div className="cg-help-backdrop" onClick={() => setHelp(false)}>
-          <div className="panel panel-pad cg-help" onClick={(e) => e.stopPropagation()}>
-            <h2>Comment jouer</h2>
-            <HowToPlay focus={ep} />
-            <button className="btn btn-primary" onClick={() => setHelp(false)}>
-              Compris
-            </button>
-          </div>
         </div>
       )}
     </div>

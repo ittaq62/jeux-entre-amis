@@ -35,16 +35,22 @@ interface Props {
   onBackToGame?: () => void;
 }
 
-/** Le salon d'une table de La Cour des Grands : les vrais joueurs, la taille de la foule, les épreuves qui peuvent tomber */
+/** Les règles d'une table en une ligne (au salon, à côté du départ ; en partie, dans « Règles ») */
+export function courSummary(s: CourConfig): string {
+  const rounds = Math.min(DUREE_ROUNDS[s.duree], s.pool.length);
+  return s.only
+    ? `${EPREUVE_INFO[s.only].name} seule · ${s.candidates} candidats`
+    : `${s.candidates} candidats · ${rounds} épreuve${rounds > 1 ? "s" : ""} et la finale · bots ${LEVEL_NAMES[s.botLevel].toLowerCase()}${s.eclair ? " · éclair" : ""}`;
+}
+
+/** Le salon d'une table de L'ultime épreuve : les vrais joueurs, la taille de la foule, les épreuves qui peuvent tomber */
 export function CourLobby({ room, send, ...rest }: Props) {
   const s: CourConfig = applyDrawnRules("cour", { ...DEFAULT_CONFIG, ...room.settings.cour }, DEFAULT_CONFIG, tableDraw(room));
   const locked = drawLock(room, "cour");
   const isHost = room.you.isHost;
   const update = (patch: Partial<CourConfig>) => send({ t: "settings", settings: patch });
   const rounds = Math.min(DUREE_ROUNDS[s.duree], s.pool.length);
-  const summary = s.only
-    ? `${EPREUVE_INFO[s.only].name} seule · ${s.candidates} candidats`
-    : `${s.candidates} candidats · ${rounds} épreuve${rounds > 1 ? "s" : ""} et la finale · bots ${LEVEL_NAMES[s.botLevel].toLowerCase()}${s.eclair ? " · éclair" : ""}`;
+  const summary = courSummary(s);
   const toggle = (e: Exclude<EpreuveId, "polochons">) => {
     const pool = s.pool.includes(e) ? s.pool.filter((x) => x !== e) : [...s.pool, e];
     if (pool.length) update({ pool });
