@@ -3,9 +3,11 @@ import type { AvatarConfig } from "../../shared/avatar.ts";
 import { VARIANT_NAMES, legalTargets, type ShotRecord } from "../../shared/games/billard/match.ts";
 import type { BillardClientMessage, BillardRoomView } from "../../shared/games/billard/net.ts";
 import { SALLES } from "../../shared/games/billard/salles.ts";
+import { TOUR_TEAMS } from "../../shared/tour.ts";
 import { Icon } from "../components/Icon.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
 import { RulesButton } from "../components/RulesButton.tsx";
+import { DrawnRulesNote } from "../game/RandomRules.tsx";
 import { MenuSound, SoundButton } from "../components/SoundSettings.tsx";
 import { EmotePicker } from "../game/ChatPanel.tsx";
 import { FirstSecondsPanel } from "../game/FirstSecondsPanel.tsx";
@@ -247,6 +249,11 @@ export function BillardGame({
   const now = serverNow();
   const myTurn = v.phase === "aim" && v.shooter === mySeat;
   const finished = room.status === "finished" || v.phase === "over";
+  // Les équipes, pour les règles : qui contre qui, et de quel côté je suis
+  const myTeam = v.players.find((p) => p.id === mySeat)?.team;
+  const teamsLine = v.cfg.teams
+    ? `${TOUR_TEAMS[0]} contre ${TOUR_TEAMS[1]}${myTeam === 0 || myTeam === 1 ? ` : tu es chez les ${TOUR_TEAMS[myTeam]}` : ""}.`
+    : null;
   const coachActive = Boolean(myTurn && hud?.canShoot && !hud.placing && !hud.mustCall && !finished && !menu && !help);
   const coaching = coachShowing("billard", coachActive);
   const left = Math.max(0, Math.ceil((v.deadline - now) / 1000));
@@ -295,11 +302,16 @@ export function BillardGame({
             <Icon name="eye" size={18} />
             <span className="bl-btn-label">{hud?.mode === "dessus" ? "Dessus" : "Queue"}</span>
           </button>
-          <SoundButton className="btn btn-sm btn-ghost bl-icon-btn" />
-          {/* Les règles, à portée de main en pleine partie (la partie continue pendant qu'on les lit) */}
-          <RulesButton className="btn btn-sm btn-ghost bl-icon-btn" summary={tableSummary(v.cfg, SALLES[v.salle].name, v.cfg.teams)}>
+          {/* Les règles, à portée de main en pleine partie (la partie continue pendant qu'on les lit), juste avant le son */}
+          <RulesButton
+            className="btn btn-sm btn-ghost bl-icon-btn"
+            summary={tableSummary(v.cfg, SALLES[v.salle].name, false)}
+            drawn={<DrawnRulesNote room={room} />}
+            teams={teamsLine}
+          >
             <HowToPlay variant={v.cfg.variant} />
           </RulesButton>
+          <SoundButton className="btn btn-sm btn-ghost bl-icon-btn" />
           <button className="btn btn-sm btn-ghost bl-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
             {unread > 0 && <span className="bl-unread">{unread}</span>}

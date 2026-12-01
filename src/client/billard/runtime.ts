@@ -359,6 +359,11 @@ export class BillardRuntime {
   /** Une image du promeneur : les touches et la manette le font marcher ; les autres le voient (8 fois par seconde) */
   private stepStroll(dt: number, t: number) {
     const st = this.stroll!;
+    // Une fenêtre s'ouvre (les règles) : on ne marche plus derrière elle
+    if (BillardRuntime.modalOpen()) {
+      this.keys.clear();
+      this.stick = { x: 0, y: 0 };
+    }
     const k = this.keys;
     const has = (...codes: string[]) => codes.some((c) => k.has(c));
     const forward = (has("KeyW", "ArrowUp") ? 1 : 0) - (has("KeyS", "ArrowDown") ? 1 : 0) - this.stick.y;
@@ -924,7 +929,13 @@ export class BillardRuntime {
     this.keys.clear();
   };
 
+  /** Une fenêtre est ouverte par-dessus la partie (les règles, un menu) : les touches sont pour elle */
+  private static modalOpen(): boolean {
+    return typeof document !== "undefined" && Boolean(document.querySelector(".modal-backdrop"));
+  }
+
   private onKey = (e: KeyboardEvent) => {
+    if (BillardRuntime.modalOpen()) return;
     const tgt = e.target as HTMLElement | null;
     if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.isContentEditable)) return;
     if (this.stroll) {
