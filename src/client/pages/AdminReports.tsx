@@ -93,11 +93,8 @@ export function AdminReports({ fresh, onChange }: { fresh: number; onChange: () 
   return (
     <section className="panel admin-section admin-reports">
       <h2>
-        Signalements <span className="hint num">{list ? list.total : ""}</span>
+        Reçus <span className="hint num">{list ? list.total : ""}</span>
       </h2>
-      <p className="hint admin-lead">
-        Envoyés depuis la fin d'une partie ou d'une tournée : un bug, un problème ou une idée, avec le jeu, la table et l'appareil.
-      </p>
 
       <div className="report-filters">
         <Filter
@@ -222,7 +219,7 @@ function ReportCard({
 
       <div className="report-author">
         <Avatar avatar={r.user.avatar} userId={r.user.id} photo={r.user.photo} size={28} />
-        <Link href={`/joueur/${encodeURIComponent(r.user.pseudo)}`} className="report-pseudo">
+        <Link href={`/admin/joueurs/${r.user.id}`} className="report-pseudo">
           {r.user.pseudo}
         </Link>
         {r.user.admin && <AdminBadge />}

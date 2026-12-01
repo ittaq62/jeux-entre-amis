@@ -4,6 +4,7 @@ import { CardDefs } from "./components/Card.tsx";
 import { ErrorBoundary, Unreachable } from "./components/ErrorScreen.tsx";
 import { InviteCards } from "./components/InviteCards.tsx";
 import { ReportHost } from "./components/ReportButton.tsx";
+import { WarningNotice } from "./components/WarningNotice.tsx";
 import { Loading, Toasts } from "./components/ui.tsx";
 import { rememberTable } from "./lib/lastTable.ts";
 import { unlockAudio } from "./lib/sound.ts";
@@ -133,7 +134,7 @@ export function App() {
             <Route path="/amis" component={FriendsPage} />
             <Route path="/compte" component={AccountPage} />
             <Route path="/personnage" component={CharacterPage} />
-            <Route path="/admin" component={AdminPage} />
+            <Route path="/admin/*?" component={AdminPage} />
             {import.meta.env.DEV && <Route path="/dev/galerie" component={DevGallery} />}
             {import.meta.env.DEV && <Route path="/dev/garage" component={DevGarage} />}
             {import.meta.env.DEV && <Route path="/dev/objets" component={DevItems} />}
@@ -156,6 +157,7 @@ export function App() {
       </ErrorBoundary>
       <Toasts>{user && <InviteCards />}</Toasts>
       {user && <ReportHost />}
+      {user && <WarningNotice />}
     </>
   );
 }

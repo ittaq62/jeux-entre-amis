@@ -28,7 +28,11 @@ export function AppHeader() {
       </Link>
       <nav className="app-nav">
         {user.admin && (
-          <Link href="/admin" className={`nav-link nav-admin ${location === "/admin" ? "is-active" : ""}`} aria-label="Administration">
+          <Link
+            href="/admin"
+            className={`nav-link nav-admin ${location === "/admin" || location.startsWith("/admin/") ? "is-active" : ""}`}
+            aria-label="Administration"
+          >
             <Icon name="shield" size={17} />
             <span className="nav-admin-label">Admin</span>
           </Link>

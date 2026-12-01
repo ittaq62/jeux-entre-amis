@@ -1,0 +1,872 @@
+/* ------------------------------------------------------------------ */
+/* Administration en rubriques : le menu, les pages, les chiffres clés, */
+/* les graphiques, la modération. Chargé avec les pages de l'admin.     */
+/* Les briques plus anciennes (.admin-section, .ledger, .report-card…) */
+/* restent dans app.css.                                               */
+/* ------------------------------------------------------------------ */
+
+.admin-layout {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+  gap: 28px;
+  width: 100%;
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 0 20px;
+  align-items: start;
+}
+
+.admin-main.admin {
+  max-width: none;
+  margin: 0;
+  padding: 30px 0 0;
+  min-width: 0;
+}
+
+/* Le menu : une colonne qui reste à l'écran pendant qu'on fait défiler la page */
+.admin-nav {
+  position: sticky;
+  top: calc(76px + var(--safe-top));
+  padding-top: 30px;
+}
+
+.admin-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: var(--radius-row);
+  border: 1px solid transparent;
+  color: var(--text-soft);
+  font-weight: 600;
+  font-size: calc(15px * var(--text-scale, 1));
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast),
+    border-color var(--dur-fast);
+}
+
+.admin-nav-link svg {
+  flex: none;
+  opacity: 0.8;
+}
+
+.admin-nav-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.admin-nav-link:hover {
+  color: var(--text);
+  background: rgba(244, 236, 218, 0.05);
+  text-decoration: none;
+}
+
+.admin-nav-link.is-active {
+  color: #fbe7b8;
+  background: linear-gradient(180deg, rgba(226, 189, 110, 0.24), rgba(226, 189, 110, 0.12));
+  border-color: rgba(226, 189, 110, 0.5);
+}
+
+.admin-nav-link.is-active svg {
+  opacity: 1;
+  color: var(--gold);
+}
+
+.admin-nav-count {
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: rgba(244, 236, 218, 0.08);
+  color: var(--text-soft);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
+.admin-heading {
+  align-items: flex-end;
+}
+
+.admin-heading > div {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.admin-heading > .options,
+.admin-heading > .admin-select {
+  flex: none;
+}
+
+.admin-heading .hint {
+  margin: 6px 0 0;
+  max-width: 72ch;
+  line-height: 1.45;
+}
+
+.admin-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.admin-section-head .options button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+
+.admin-more {
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+/* Ce qui attend l'admin */
+.admin-todos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-todo a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-row);
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.admin-todo a:hover {
+  color: var(--text);
+  background: rgba(244, 236, 218, 0.06);
+}
+
+.admin-todo.is-due a {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--gold-tint);
+}
+
+.admin-todo-count {
+  min-width: 26px;
+  padding: 0 8px;
+  border-radius: 13px;
+  background: #d4453c;
+  color: #fff;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+
+.admin-todo-count.is-calm {
+  background: rgba(244, 236, 218, 0.1);
+  color: var(--text);
+}
+
+/* Les jeux et leur bêta */
+.admin-game-check {
+  flex: none;
+  width: 26px;
+  display: flex;
+  justify-content: center;
+}
+
+.admin-state {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 2px;
+}
+
+.admin-state.is-beta {
+  background: rgba(240, 180, 70, 0.18);
+  color: #f1c66d;
+}
+
+.admin-state.is-open {
+  background: rgba(76, 195, 138, 0.16);
+  color: #8ee0b5;
+}
+
+.admin-select .input {
+  min-height: 42px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
+/* Les annonces déjà envoyées, les avertissements */
+.admin-sent-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+/* Joueurs : les filtres en pastilles, la recherche */
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.admin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-chip {
+  min-height: 34px;
+  padding: 4px 13px;
+  border-radius: 17px;
+  border: 1px solid var(--line-soft);
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast),
+    border-color var(--dur-fast);
+}
+
+.admin-chip:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.admin-chip[aria-checked="true"] {
+  color: #fbe7b8;
+  border-color: rgba(226, 189, 110, 0.75);
+  background: linear-gradient(180deg, rgba(226, 189, 110, 0.32), rgba(226, 189, 110, 0.16));
+}
+
+.admin-search {
+  position: relative;
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+}
+
+.admin-search svg {
+  position: absolute;
+  left: 12px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.admin-search .input {
+  width: 100%;
+  padding-left: 38px;
+}
+
+.rows.is-refreshing {
+  opacity: 0.55;
+  transition: opacity var(--dur-fast);
+}
+
+.admin-row-go {
+  flex: none;
+  transform: rotate(-90deg);
+  color: var(--text-faint);
+}
+
+/* La fiche d'un joueur */
+.admin-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--text-soft);
+}
+
+.admin-back:hover {
+  color: var(--text);
+}
+
+.admin-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--line-soft);
+  color: var(--text-soft);
+  font-size: 13.5px;
+}
+
+.admin-facts li.is-due {
+  color: #fbe7b8;
+  border-color: rgba(226, 189, 110, 0.5);
+  background: var(--gold-tint);
+}
+
+.admin-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-row);
+  background: rgba(76, 195, 138, 0.1);
+  border: 1px solid rgba(76, 195, 138, 0.35);
+}
+
+.admin-now .room-code {
+  font-size: 16px;
+  padding: 0 7px;
+}
+
+.admin-rank {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line-soft);
+  color: var(--text-soft);
+  font-weight: 700;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-rank.is-first {
+  color: var(--gold-ink);
+  background: var(--gold);
+  border-color: var(--gold-light);
+}
+
+.admin-sheet-game .row-text .hint {
+  white-space: normal;
+}
+
+.admin-sheet-when {
+  flex: none;
+  text-align: right;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* La modération */
+.moderation-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.moderation-form {
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-row);
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--line-soft);
+}
+
+.moderation-form .hint {
+  margin: 0;
+}
+
+.reported-player.is-due {
+  border-color: rgba(226, 189, 110, 0.45);
+}
+
+.reported-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reported-more {
+  align-self: flex-start;
+}
+
+.player-report.is-new {
+  border-color: rgba(226, 189, 110, 0.45);
+  background: var(--gold-tint);
+}
+
+.player-report.is-dismissed {
+  opacity: 0.75;
+}
+
+.player-report-status {
+  padding: 1px 8px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: rgba(244, 236, 218, 0.08);
+  color: var(--text-soft);
+}
+
+.player-report-status.is-new {
+  background: #d4453c;
+  color: #fff;
+}
+
+.player-report-status.is-warned {
+  background: rgba(240, 180, 70, 0.18);
+  color: #f1c66d;
+}
+
+.player-report-status.is-banned {
+  background: rgba(239, 106, 90, 0.18);
+  color: #f7a497;
+}
+
+.report-kind[class*="reason-"] {
+  background: rgba(244, 236, 218, 0.1);
+  color: var(--text);
+}
+
+.report-kind.reason-insultes,
+.report-kind.reason-triche {
+  background: rgba(239, 106, 90, 0.18);
+  color: #f7a497;
+}
+
+.player-report-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.admin-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.report-facts .is-target {
+  color: #f7a497;
+  font-weight: 700;
+}
+
+.report-facts .is-reporter {
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
+.player-report-chat summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.player-report-chat ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+}
+
+.player-report-chat li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 4px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.player-report-chat li strong {
+  flex: none;
+  color: var(--text-soft);
+}
+
+.player-report-chat li.is-target {
+  background: rgba(239, 106, 90, 0.14);
+}
+
+.player-report-chat li.is-target strong {
+  color: #f7a497;
+}
+
+.player-report-chat li.is-reporter strong {
+  color: var(--gold-light);
+}
+
+/* Les chiffres clés : une rangée de tuiles */
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: var(--radius-panel);
+  background: linear-gradient(180deg, var(--panel-top), var(--panel));
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-panel);
+}
+
+.stat-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.stat-value {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.stat-change {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+
+.stat-change.is-up {
+  color: var(--ok);
+}
+
+.stat-change.is-down {
+  color: var(--danger);
+}
+
+.stat-detail {
+  font-size: 13px;
+  color: var(--text-faint);
+  line-height: 1.35;
+}
+
+/* Les graphiques en colonnes : une série, l'or du site, une grille fine */
+.admin-chart {
+  margin: 0;
+}
+
+.chart-frame {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.chart-ticks {
+  position: relative;
+  width: 2.4em;
+  height: 180px;
+  font-size: 12px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-ticks span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  line-height: 1;
+}
+
+.chart-plot {
+  position: relative;
+  height: 180px;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chart-plot:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.chart-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.chart-grid:first-of-type {
+  border-top-color: var(--line-strong);
+}
+
+.chart-bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: end;
+}
+
+.chart-slot {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 1px;
+}
+
+.chart-bar {
+  width: 100%;
+  max-width: 24px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--gold-deep);
+  transition: background-color var(--dur-fast);
+}
+
+.chart-slot.is-active .chart-bar {
+  background: var(--gold-light);
+}
+
+.chart-slot.is-active {
+  background: rgba(244, 236, 218, 0.05);
+}
+
+.chart-tip {
+  position: absolute;
+  top: 6px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--night);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-float);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(10px);
+}
+
+.chart-tip.is-left {
+  transform: translateX(calc(-100% - 10px));
+}
+
+.chart-tip strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.chart-tip span {
+  color: var(--text-soft);
+}
+
+.chart-axis {
+  display: grid;
+  margin: 6px 0 0 calc(2.4em + 8px);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.chart-axis span {
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.chart-table {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.chart-table summary {
+  cursor: pointer;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+
+.chart-table table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 420px;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+.chart-table td {
+  text-align: right;
+  color: var(--text);
+}
+
+/* Jeu par jeu : la part des parties en barre fine */
+.admin-share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.share-bar {
+  flex: 0 1 180px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(226, 189, 110, 0.16);
+  overflow: hidden;
+}
+
+.share-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--gold-deep);
+}
+
+.admin-game-stats .row-text .hint {
+  white-space: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.reduce-motion) .admin-main {
+    animation: page-in var(--dur-slow) var(--ease-out) backwards;
+  }
+}
+
+/* Tablette et téléphone : le menu devient une rangée qu'on fait défiler du pouce, collée sous l'en-tête */
+@media (max-width: 900px) {
+  .admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+
+  .admin-nav {
+    top: calc(60px + var(--safe-top));
+    z-index: 15;
+    padding: 8px 0;
+    background: rgba(5, 17, 12, 0.94);
+    border-bottom: 1px solid var(--line-soft);
+    backdrop-filter: blur(8px);
+  }
+
+  .admin-nav ul {
+    flex-direction: row;
+    gap: 6px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+
+  .admin-nav ul::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-nav li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  .admin-nav-link {
+    min-height: 38px;
+    padding: 6px 12px;
+    border-radius: 19px;
+    border-color: var(--line-soft);
+    gap: 8px;
+  }
+
+  .admin-main.admin {
+    padding: 22px 20px 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .admin-main.admin {
+    padding: 18px 16px 0;
+  }
+
+  .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-tile {
+    padding: 12px 13px;
+  }
+
+  .stat-value {
+    font-size: 26px;
+  }
+
+  .chart-ticks,
+  .chart-plot {
+    height: 150px;
+  }
+
+  .admin-heading .options {
+    width: 100%;
+  }
+
+  .admin-sheet-game {
+    flex-wrap: wrap;
+  }
+
+  .reported-head .btn {
+    display: none;
+  }
+}

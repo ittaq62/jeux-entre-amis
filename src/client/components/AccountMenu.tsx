@@ -22,6 +22,7 @@ export function pageName(path: string): string {
     "/confidentialite": "Confidentialité",
   };
   if (named[path]) return `Page : ${named[path]}`;
+  if (path.startsWith("/admin/")) return "Page : Administration";
   if (path.startsWith("/joueur/"))
     return `Page : profil de ${decodeURIComponent(path.slice("/joueur/".length))}`.slice(0, REPORT_VARIANT_MAX);
   if (path.startsWith("/tournee/")) return "Page : feuille d'une tournée";
