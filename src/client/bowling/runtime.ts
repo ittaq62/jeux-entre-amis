@@ -1031,6 +1031,8 @@ export class BowlingRuntime {
   private onKey = (e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
+    // Une fenêtre ouverte (les règles, un signalement…) : les touches sont pour elle, pas pour la piste
+    if (document.querySelector(".modal-backdrop")) return;
     this.keys.add(e.key);
     if (!this.myTurnNow()) return;
     if (e.key === "ArrowLeft") this.stanceX = clamp(this.stanceX - 0.027, -X_MAX, X_MAX);

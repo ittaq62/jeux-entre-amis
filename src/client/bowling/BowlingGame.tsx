@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableR
 import type { AvatarConfig } from "../../shared/avatar.ts";
 import { RACK } from "../../shared/games/bowling/lane.ts";
 import { colorOf, DEFAULT_LOOK } from "../../shared/games/bowling/looks.ts";
-import { predChoices, type PredPick, type ThrowRecord } from "../../shared/games/bowling/match.ts";
+import { predChoices, type PredPick } from "../../shared/games/bowling/match.ts";
 import type { BowlingClientMessage, BowlingRoomView } from "../../shared/games/bowling/net.ts";
 import { SALLES } from "../../shared/games/bowling/salles.ts";
-import { isSplit, leaveName } from "../../shared/games/bowling/score.ts";
 import { Icon } from "../components/Icon.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
 import { MenuSound, SoundButton } from "../components/SoundSettings.tsx";
@@ -13,6 +12,10 @@ import { EmotePicker } from "../game/ChatPanel.tsx";
 import { usePrefs } from "../stores/prefs.ts";
 import { useTourBridge } from "../tour/bridge.ts";
 import { HowToPlay } from "./BowlingHelp.tsx";
+import { verdict, type Banner } from "./verdict.ts";
+import { BOWLING_TEAMS_TEXT, bowlingSummary } from "./BowlingLobby.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
+import { DrawnRulesNote } from "../game/RandomRules.tsx";
 import { BallSwatch } from "./LookPicker.tsx";
 import { strikeBurst } from "./strikeFx.ts";
 import { kmh, slantName, spinName } from "./gesture.ts";
@@ -29,13 +32,6 @@ import type { BowlingListeners } from "./useBowlingRoom.ts";
 import { Coach, coachDone, coachShowing } from "../lib/coach.tsx";
 import { BOWLING_COACH, bowlingHaptics } from "./coach.ts";
 
-export interface Banner {
-  key: number;
-  text: string;
-  sub?: string;
-  tone: "great" | "good" | "info" | "bad";
-}
-
 const PRED_LABEL: Record<PredPick, string> = {
   strike: "Strike !",
   reste: "Il en reste",
@@ -43,26 +39,6 @@ const PRED_LABEL: Record<PredPick, string> = {
   spare: "Spare !",
   rate: "Raté",
 };
-
-/** Ce qu'on annonce après un lancer */
-export function verdict(rec: ThrowRecord, run: number, mine: boolean, name: string): Banner | null {
-  const left = rec.standing.map((p) => p.n);
-  const cleared = rec.down.length === rec.rack.length;
-  const full = rec.rack.length === 10;
-  const who = mine ? "" : `${name} · `;
-  if (cleared && full) {
-    const text = run >= 3 ? "Dinde !" : run === 2 ? "Double !" : "Strike !";
-    return { key: 0, text, sub: run >= 3 ? `${who}${run} strikes de suite` : who ? name : undefined, tone: "great" };
-  }
-  if (cleared) {
-    const split = isSplit(rec.rack.map((p) => p.n));
-    return { key: 0, text: split ? "Split relevé !" : "Spare !", sub: who ? name : undefined, tone: split ? "great" : "good" };
-  }
-  if (rec.gutter && rec.down.length === 0) return { key: 0, text: "Dans la rigole !", sub: who ? name : undefined, tone: "bad" };
-  if (full && isSplit(left)) return { key: 0, text: "Split !", sub: `${who}${leaveName(left)}`, tone: "info" };
-  const n = rec.down.length;
-  return { key: 0, text: n === 0 ? "Raté" : `${n} quille${n > 1 ? "s" : ""}`, sub: who ? name : undefined, tone: n >= 7 ? "good" : "info" };
-}
 
 /** L'écran de chargement aux couleurs de la piste */
 const LOADING_THEME: LoadingTheme = { from: "#3a2a5e", to: "#120c22", accent: "#ffb347" };
@@ -285,7 +261,8 @@ export function BowlingGame({
           <span className="bw-frame-num num">{Math.min(v.frame + 1, v.cfg.frames)}</span>
           <span className="bw-frame-text">
             <strong>
-              {spares ? "Manche" : "Frame"} {Math.min(v.frame + 1, v.cfg.frames)} / {v.cfg.frames}
+              <span className="bw-frame-word">{spares ? "Manche" : "Frame"} </span>
+              {Math.min(v.frame + 1, v.cfg.frames)} / {v.cfg.frames}
             </strong>
             <small>
               {thrower && !finished ? (
@@ -313,15 +290,17 @@ export function BowlingGame({
             <Icon name="list" size={18} />
             <span className="bw-btn-label">Scores</span>
           </button>
-          <button
+          {/* Les règles, comme au salon (la partie continue pendant qu'on les lit ; le geste attend qu'on revienne) */}
+          <RulesButton
             className="btn btn-sm btn-ghost bw-icon-btn"
-            onClick={() => setHelp(true)}
-            title="Les règles et le geste"
-            aria-label="Les règles"
+            summary={bowlingSummary(v.cfg, SALLES[v.salle].name)}
+            drawn={<DrawnRulesNote room={room} />}
+            teams={v.cfg.teams ? BOWLING_TEAMS_TEXT : null}
+            open={help}
+            onOpenChange={setHelp}
           >
-            <Icon name="info" size={18} />
-            <span className="bw-btn-label">Règles</span>
-          </button>
+            <HowToPlay />
+          </RulesButton>
           <SoundButton className="btn btn-sm btn-ghost bw-icon-btn" />
           <button className="btn btn-sm btn-ghost bw-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
@@ -458,18 +437,6 @@ export function BowlingGame({
           <button className="menu-item is-danger" onClick={onLeave}>
             <Icon name="door" size={18} /> {bridge ? "Quitter la tournée" : "Quitter la table"}
           </button>
-        </div>
-      )}
-
-      {help && (
-        <div className="bw-help-backdrop" onClick={() => setHelp(false)}>
-          <div className="panel panel-pad bw-help" onClick={(e) => e.stopPropagation()}>
-            <h2>Comment jouer</h2>
-            <HowToPlay />
-            <button className="btn btn-primary" onClick={() => setHelp(false)}>
-              Compris
-            </button>
-          </div>
         </div>
       )}
     </div>

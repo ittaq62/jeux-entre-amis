@@ -602,22 +602,6 @@
   padding: 4px 12px;
 }
 
-.bw-help-backdrop {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.bw-help {
-  width: min(620px, 100%);
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  color: var(--text);
-}
-
 .bw-howto p {
   margin: 0 0 10px;
 }
@@ -780,7 +764,7 @@
 
   /* Cinq boutons en haut à droite (scores, règles, son, discussion, menu) : on les serre pour laisser lire la frame */
   .bw-top-right {
-    gap: 4px;
+    gap: 3px;
   }
 
   .bw-icon-btn {
@@ -790,6 +774,7 @@
   /* Le cartouche du haut se serre : le gros numéro répète la frame, on le laisse aux grands écrans */
   .bw-frame-card {
     min-width: 0;
+    gap: 6px;
     padding-left: 10px;
   }
 
@@ -969,5 +954,12 @@
 @media (prefers-reduced-motion: reduce) {
   .bw-zone {
     animation: none;
+  }
+}
+
+/* Un téléphone étroit (360 px) : « 1 / 10 » suffit, la ligne du dessous dit qui lance et quelle boule */
+@media (max-width: 370px) {
+  .bw-frame-word {
+    display: none;
   }
 }

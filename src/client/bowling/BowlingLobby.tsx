@@ -44,6 +44,27 @@ interface Props {
   onBackToGame?: () => void;
 }
 
+/** Les règles de la table en une ligne (« 10 frames · La salle du quartier · barrières · en équipes ») */
+export function bowlingSummary(s: BowlingConfig, salleName: string): string {
+  const house = [
+    s.bumpers ? "barrières" : null,
+    s.geante ? "boule géante" : null,
+    s.glisse ? "piste qui glisse" : null,
+    s.lune ? "sur la lune" : null,
+  ];
+  return [
+    s.mode === "spares" ? `défi des spares, ${s.frames} manches` : `${s.frames} frames`,
+    salleName,
+    ...house,
+    s.teams ? "en équipes" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Les équipes d'une table, en une phrase (au salon et dans les règles en partie) */
+export const BOWLING_TEAMS_TEXT = `Les ${TOUR_TEAMS[0]} contre les ${TOUR_TEAMS[1]} : on lance chacun son tour, les scores de l'équipe s'additionnent.`;
+
 /** Le salon d'une table de bowling : le salon commun, sa boule, et les règles de la partie. */
 export function BowlingLobby({ room, send, ...rest }: Props) {
   const s: BowlingConfig = applyDrawnRules("bowling", { ...DEFAULT_CONFIG, ...room.settings.bowling }, DEFAULT_CONFIG, tableDraw(room));
@@ -57,20 +78,7 @@ export function BowlingLobby({ room, send, ...rest }: Props) {
   const canPractice = Boolean(me) && room.status !== "playing";
   const ready = readySalles();
   const salleName = s.salle === "hasard" ? "salle au hasard" : SALLES[s.salle].name;
-  const house = [
-    s.bumpers ? "barrières" : null,
-    s.geante ? "boule géante" : null,
-    s.glisse ? "piste qui glisse" : null,
-    s.lune ? "sur la lune" : null,
-  ].filter(Boolean);
-  const summary = [
-    s.mode === "spares" ? `défi des spares, ${s.frames} manches` : `${s.frames} frames`,
-    salleName,
-    ...house,
-    s.teams ? "en équipes" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = bowlingSummary(s, salleName);
 
   const rule = (key: RuleKey, title: string, hint: string) => (
     <div className={`rule-row ${locked(key) ? "is-forced" : ""}`} onClick={() => isHost && !locked(key) && update({ [key]: !s[key] })}>
@@ -195,9 +203,7 @@ export function BowlingLobby({ room, send, ...rest }: Props) {
                     <Check label="En équipes" checked={s.teams} disabled={!isHost} onChange={() => {}} />
                     <span>
                       <strong>En équipes</strong>
-                      <span className="hint">
-                        Les {TOUR_TEAMS[0]} contre les {TOUR_TEAMS[1]} : on lance chacun son tour, les scores de l'équipe s'additionnent.
-                      </span>
+                      <span className="hint">{BOWLING_TEAMS_TEXT}</span>
                     </span>
                   </div>
                 </div>

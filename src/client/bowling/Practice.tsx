@@ -19,7 +19,7 @@ import type { BowlingLook } from "../../shared/games/bowling/looks.ts";
 import { SALLES } from "../../shared/games/bowling/salles.ts";
 import { Icon } from "../components/Icon.tsx";
 import { Coach, coachDone, coachShowing } from "../lib/coach.tsx";
-import { verdict, type Banner } from "./BowlingGame.tsx";
+import { verdict, type Banner } from "./verdict.ts";
 import { BOWLING_COACH, bowlingHaptics } from "./coach.ts";
 import { kmh, slantName, spinName } from "./gesture.ts";
 import { BallSwatch } from "./LookPicker.tsx";
