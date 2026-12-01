@@ -26,6 +26,8 @@ export interface MinigolfConfig {
   glace: boolean;
   /** Les bulles de bonus */
   bonus: boolean;
+  /** De nuit : les mêmes trous à la nuit tombée (seulement la lumière : le jeu ne change pas) */
+  nuit?: boolean;
   /** Deux équipes : sur chaque trou, la meilleure balle de l'équipe compte */
   teams: boolean;
   /** Le temps laissé pour chaque trou (ou pour chaque coup, chacun son tour) */
@@ -58,7 +60,8 @@ export function mergeConfig(current: MinigolfConfig, patch: Partial<MinigolfConf
   const next = { ...DEFAULT_CONFIG, ...current };
   if (patch.course === "hasard" || patch.course === "melange" || isCourseId(patch.course)) next.course = patch.course;
   if ((HOLE_CHOICES as readonly number[]).includes(patch.holes as number)) next.holes = patch.holes!;
-  for (const k of ["mirror", "lune", "glace", "bonus", "teams", "turns"] as const) if (typeof patch[k] === "boolean") next[k] = patch[k];
+  for (const k of ["mirror", "lune", "glace", "bonus", "nuit", "teams", "turns"] as const)
+    if (typeof patch[k] === "boolean") next[k] = patch[k];
   if (patch.pace === "court" || patch.pace === "normal" || patch.pace === "long") next.pace = patch.pace;
   if (isBotLevel(patch.botLevel)) next.botLevel = patch.botLevel;
   return next;

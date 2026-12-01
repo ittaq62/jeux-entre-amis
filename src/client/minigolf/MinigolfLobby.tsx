@@ -53,6 +53,7 @@ export function MinigolfLobby({ room, send, ...rest }: Props) {
     s.lune ? "sur la lune" : null,
     s.glace ? "tout glisse" : null,
     s.bonus ? "bulles bonus" : null,
+    s.nuit ? "de nuit" : null,
   ].filter(Boolean);
   const summary = [
     `${s.holes} trous`,
@@ -64,9 +65,9 @@ export function MinigolfLobby({ room, send, ...rest }: Props) {
     .filter(Boolean)
     .join(" · ");
 
-  const rule = (key: "mirror" | "lune" | "glace" | "bonus", title: string, hint: string) => (
+  const rule = (key: "mirror" | "lune" | "glace" | "bonus" | "nuit", title: string, hint: string) => (
     <div className={`rule-row ${locked(key) ? "is-forced" : ""}`} onClick={() => isHost && !locked(key) && update({ [key]: !s[key] })}>
-      <Check label={title} checked={s[key]} disabled={!isHost || locked(key)} onChange={() => {}} />
+      <Check label={title} checked={Boolean(s[key])} disabled={!isHost || locked(key)} onChange={() => {}} />
       <span>
         <strong>{title}</strong>
         <span className="hint">{hint}</span>
@@ -226,6 +227,11 @@ export function MinigolfLobby({ room, send, ...rest }: Props) {
               {rule("mirror", "À l'envers", "Chaque trou se joue en miroir : la gauche devient la droite.")}
               {rule("lune", "Sur la lune", "La pesanteur fond : les sauts durent, les pentes poussent à peine.")}
               {rule("glace", "Tout glisse", "Le gazon devient patinoire : la balle roule bien plus loin.")}
+              {rule(
+                "nuit",
+                "De nuit",
+                "Les mêmes trous à la nuit tombée : des lampions le long des bordures, le trou qui luit, des lucioles au Jardin et dans la jungle. Le jeu ne change pas.",
+              )}
               {rule(
                 "bonus",
                 "Bulles bonus",

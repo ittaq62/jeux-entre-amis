@@ -12,6 +12,7 @@ import { BALL_R, heightAt, tileAt, tileHeight, type Course } from "../../../shar
 import type { CourseId } from "../../../shared/games/minigolf/courses.ts";
 import { segClosest } from "../../../shared/games/minigolf/geom.ts";
 import { Shake } from "../../lib/feel.ts";
+import { NightLights, nightSky } from "./night.ts";
 import type { BallLook } from "../../../shared/games/minigolf/looks.ts";
 import { AutoQuality } from "../../lib/autoQuality.ts";
 import { warmThree } from "../../lib/prepare.ts";
@@ -32,6 +33,9 @@ export class HoleScene {
   private hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   private sky: Sky | null = null;
   private themeId: CourseId | null = null;
+  /** La règle « De nuit » : le ciel de la nuit, les lampions (night.ts) */
+  private themeNight = false;
+  private nightLights: NightLights | null = null;
   private theme: Theme | null = null;
   private envMap: THREE.Texture | null = null;
   private hole: HoleMeshes | null = null;
@@ -196,9 +200,9 @@ export class HoleScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Le trou à montrer (et son thème) ; `seed` tire le décor, toujours le même pour un trou */
-  setHole(course: Course, courseId: CourseId, seed: number) {
-    if (this.themeId !== courseId) this.setTheme(courseId);
+  /** Le trou à montrer (et son thème) ; `seed` tire le décor, toujours le même pour un trou ; `night` : de nuit */
+  setHole(course: Course, courseId: CourseId, seed: number, night = false) {
+    if (this.themeId !== courseId || this.themeNight !== night) this.setTheme(courseId, night);
     const theme = this.theme!;
     if (this.hole) {
       this.scene.remove(this.hole.root);
@@ -213,12 +217,22 @@ export class HoleScene {
     this.scene.add(this.hole.root);
     this.decor = theme.decor(course, seeded(seed));
     this.scene.add(this.decor);
+    // De nuit : les lampions des bordures, l'anneau du trou, les lucioles
+    if (this.nightLights) {
+      this.scene.remove(this.nightLights.group);
+      this.nightLights.dispose();
+      this.nightLights = null;
+    }
+    if (night) {
+      this.nightLights = new NightLights(course, courseId);
+      this.scene.add(this.nightLights.group);
+    }
     // Les ombres nettes couvrent le trou et un peu autour
     const b = course.box;
     const cx = (b.x0 + b.x1) / 2;
     const cz = (b.z0 + b.z1) / 2;
     const r = Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 3;
-    const dir = new THREE.Vector3(...theme.sky.sun).normalize();
+    const dir = new THREE.Vector3(...(night ? nightSky(theme.sky) : theme.sky).sun).normalize();
     this.sun.position.set(cx + dir.x * 40, dir.y * 40, cz + dir.z * 40);
     this.sun.target.position.set(cx, 0, cz);
     const cam = this.sun.shadow.camera;
@@ -231,11 +245,12 @@ export class HoleScene {
     cam.updateProjectionMatrix();
   }
 
-  private setTheme(id: CourseId) {
+  private setTheme(id: CourseId, night: boolean) {
     this.themeId = id;
+    this.themeNight = night;
     const theme = themeOf(id);
     this.theme = theme;
-    const s = theme.sky;
+    const s = night ? nightSky(theme.sky) : theme.sky;
     if (this.sky) {
       this.scene.remove(this.sky.mesh);
       this.sky.dispose();
@@ -487,6 +502,7 @@ export class HoleScene {
         b.o.rotation.y += dt * 1.2;
       });
     this.hole?.update(t, dt);
+    this.nightLights?.tick(this.clock);
     this.theme?.tick?.(t, this.decor);
     // Vu d'en haut, ce qui surplombe la piste (la tête d'un batteur, un toit) s'efface pour laisser voir les obstacles
     const above = this.decor?.userData.hideAbove as THREE.Object3D[] | undefined;
@@ -519,6 +535,7 @@ export class HoleScene {
     this.ro.disconnect();
     for (const id of [...this.balls.keys()]) this.dropBall(id);
     this.hole?.dispose();
+    this.nightLights?.dispose();
     this.decor?.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
     this.sky?.dispose();
     this.envMap?.dispose();

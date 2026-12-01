@@ -181,13 +181,13 @@ export class GolfRuntime {
     this.view = v;
     this.cfg = v.cfg;
     const ref = v.holes[v.hole]!;
-    const key = `${v.hole}:${ref.c}:${ref.i}:${ref.m}`;
+    const key = `${v.hole}:${ref.c}:${ref.i}:${ref.m}:${v.cfg.nuit ? "nuit" : ""}`;
     if (key !== this.holeKey) {
       this.holeKey = key;
       this.ref = ref;
       // Avec la règle des bulles bonus, le même trou, plus ses bulles (pour voir la balle les traverser)
       this.course = v.cfg.bonus ? bonusCourse(ref) : courseOf(ref);
-      this.scene.setHole(this.course, ref.c, ref.i * 7919 + (ref.m ? 1 : 0) + 17);
+      this.scene.setHole(this.course, ref.c, ref.i * 7919 + (ref.m ? 1 : 0) + 17, Boolean(v.cfg.nuit));
       this.scene.setBonus(v.cfg.bonus ? bonusSpots(ref) : null);
       this.replays.clear();
       this.owner.clear();
