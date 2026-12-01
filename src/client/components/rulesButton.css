@@ -1,0 +1,45 @@
+/* « Règles » pendant la partie (RulesButton) : la fiche reprend le « Comment jouer » du salon (.lobby-help) */
+.rules-game {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rules-game-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 11px;
+  border-radius: 8px;
+  background: var(--panel-sunken);
+}
+
+.rules-game-label {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.rules-game-summary,
+.rules-game-teams {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.rules-game-summary {
+  font-weight: 600;
+}
+
+/* Les règles tirées au sort : la même note que dans le menu de la table, sur toute la largeur */
+.rules-game .menu-drawn {
+  max-width: none;
+  margin: 0;
+}
+
+.rules-game-close {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
