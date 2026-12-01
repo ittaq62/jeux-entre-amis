@@ -8,8 +8,30 @@
 
 import type { Box, Mat } from "./world.ts";
 
-export type MapId = "hameau" | "gare" | "port" | "col" | "ruines" | "desert" | "usine" | "aerodrome" | "carriere" | "vignoble";
-export const MAP_IDS: MapId[] = ["hameau", "gare", "port", "col", "ruines", "desert", "usine", "aerodrome", "carriere", "vignoble"];
+export type MapId =
+  "hameau" | "gare" | "port" | "col" | "ruines" | "desert" | "usine" | "aerodrome" | "carriere" | "vignoble" | "cloitre" | "fortin";
+export const MAP_IDS: MapId[] = [
+  "hameau",
+  "gare",
+  "port",
+  "col",
+  "ruines",
+  "desert",
+  "usine",
+  "aerodrome",
+  "carriere",
+  "vignoble",
+  "cloitre",
+  "fortin",
+];
+/**
+ * Les petites cartes, faites pour 2 à 4 joueurs : on s'y trouve vite. Une carte « au hasard » est tirée parmi elles
+ * quand on est 4 au plus, parmi les grandes au-delà (l'hôte peut toujours en choisir une lui-même).
+ */
+export const SMALL_MAP_IDS: MapId[] = ["cloitre", "fortin"];
+/** Jusqu'à combien de soldats (bots compris) une carte au hasard est une petite carte */
+export const SMALL_MAP_MAX = 4;
+export const isSmallMap = (id: MapId) => SMALL_MAP_IDS.includes(id);
 
 export interface Spawn {
   x: number;
@@ -204,6 +226,16 @@ export const MAP_NAMES: Record<MapId, { name: string; blurb: string }> = {
     name: "La Carrière",
     blurb:
       "Une carrière de pierre en plein soleil : des gradins taillés où l'on monte pour tirer de haut, le fond de la fosse et son concasseur, une galerie de mine sous un massif de roche.",
+  },
+  cloitre: {
+    name: "Le Cloître",
+    blurb:
+      "Une petite abbaye au soleil couchant, pour 2 à 4 joueurs : le jardin et sa fontaine entre les galeries à colonnes, deux clochers, la chapelle, la bibliothèque et le dortoir à étage, la cour des cuisines, le potager.",
+  },
+  fortin: {
+    name: "Le Fortin",
+    blurb:
+      "Un petit fort de pierre sur un cap, au petit matin, pour 2 à 4 joueurs : la cour et son puits entre les remparts où l'on monte, deux portes, deux bastions, la poudrière ; dehors, les batteries de sacs de sable et le chemin du rivage, la mer au nord.",
   },
   vignoble: {
     name: "Le Vignoble",
@@ -2809,7 +2841,416 @@ function vignoble(): GameMap {
   };
 }
 
-const BUILD: Record<MapId, () => GameMap> = { hameau, gare, port, col, ruines, desert, usine, aerodrome, carriere, vignoble };
+// ---------------------------------------------------------------------------
+// Le Cloître (une petite carte, pour 2 à 4 joueurs)
+// ---------------------------------------------------------------------------
+
+/** Une colonne de cloître : son fût, sa base et son chapiteau un peu plus larges */
+function column(b: Builder, x: number, z: number) {
+  b.box(x - 0.34, 0, z - 0.34, x + 0.34, 0.3, z + 0.34, "pierre");
+  b.box(x - 0.24, 0.3, z - 0.24, x + 0.24, 2.45, z + 0.24, "pierre");
+  b.box(x - 0.36, 2.45, z - 0.36, x + 0.36, 2.72, z + 0.36, "pierre");
+}
+
+function cloitreSide(b: Builder) {
+  // La cour de la base : la porterie dans le mur d'enceinte, l'écurie, une charrette, du foin, des tonneaux
+  b.block(-27, -3.2, -25.6, 3.2, 5.4, "pierre", { m: "tuile", axis: "z" });
+  b.house(-27, 12, -21.6, 18, {
+    floors: 1,
+    height: 3.8,
+    open: [
+      { side: "e", at: 13.4, w: 3.2, kind: "big" },
+      { side: "s", at: -24.6, w: 1.3, kind: "win" },
+    ],
+    wall: "bois",
+    roof: "tuile",
+    roofAxis: "z",
+  });
+  b.box(-26.6, 0, 16.2, -24.4, 1.2, 17.6, "foin");
+  b.box(-26.6, 1.2, 16.9, -25.4, 2.4, 17.6, "foin");
+  farmCart(b, -22.2, -7.2, -20.6, -4.6, -1);
+  b.box(-23.4, 0, 5.2, -22.2, 1.2, 6.4, "foin");
+  b.box(-23.4, 0, 6.4, -22.2, 1.2, 7.6, "foin");
+  b.box(-23.4, 1.2, 5.8, -22.2, 2.4, 7, "foin");
+  tun(b, -26.2, -6.2);
+  tun(b, -25.4, -6.6);
+  b.crate(-20.4, 3.4, 1.1);
+
+  // Le dortoir, à étage, dans le coin : l'escalier contre le mur du fond, des fenêtres sur la cour et sur le potager
+  b.house(-22, -18, -12.4, -12, {
+    floors: 2,
+    open: [
+      { side: "n", at: -18.2, w: 1.4, kind: "door" },
+      { side: "e", at: -16.2, w: 1.2, kind: "door" },
+      { side: "n", at: -15.2, w: 1.3, kind: "win" },
+      { side: "n", at: -20.8, w: 1.3, kind: "win", floor: 1 },
+      { side: "n", at: -17.2, w: 1.3, kind: "win", floor: 1 },
+      { side: "n", at: -14.2, w: 1.3, kind: "win", floor: 1 },
+      { side: "w", at: -15.8, w: 1.3, kind: "win", floor: 1 },
+      { side: "e", at: -14.4, w: 1.3, kind: "win", floor: 1 },
+    ],
+    stairs: { axis: "x", start: -21.6, dir: 1, c0: -17.6, c1: -16.2 },
+    wall: "crepi",
+    roof: "tuile",
+    roofAxis: "x",
+  });
+
+  // Le potager : des planches de légumes, un muret qui le ferme côté cour (deux passages), un arbre fruitier
+  for (const [x0, x1] of [
+    [-19.4, -15.6],
+    [-14.8, -11],
+  ] as const) {
+    b.box(x0, 0, -10.6, x1, 0.32, -9.2, "terre");
+    b.box(x0, 0, -8.2, x1, 0.32, -6.8, "terre");
+  }
+  b.add({ k: "patch", x0: -19.8, z0: -11, x1: -10.6, z1: -6.2, m: "herbe" });
+  b.box(-19.8, 0, -5.4, -17.4, 1.05, -4.9, "pierre");
+  b.box(-15.6, 0, -5.4, -12.6, 1.05, -4.9, "pierre");
+  b.tree(-20.6, -8.4, 5.8, 2.2);
+
+  // Le chemin de la base au cloître : un abreuvoir, une caisse
+  b.box(-17.2, 0, 1.6, -14.6, 0.75, 2.5, "pierre");
+  b.add({ k: "water", x0: -17, z0: 1.75, x1: -14.8, z1: 2.35, y: 0.62 });
+  b.crate(-13.2, -2.6, 1);
+
+  // La cour des cuisines : le réfectoire, le puits, une pile de bois, des tonneaux à la porte
+  b.house(-19.6, 12, -13.2, 18, {
+    floors: 1,
+    height: 4.2,
+    open: [
+      { side: "s", at: -17.6, w: 1.5, kind: "door" },
+      { side: "e", at: 14.2, w: 1.3, kind: "door" },
+      { side: "s", at: -15.2, w: 1.3, kind: "win" },
+      { side: "w", at: 14.6, w: 1.3, kind: "win" },
+    ],
+    wall: "crepi",
+    roof: "tuile",
+    roofAxis: "x",
+  });
+  b.box(-18.4, 0, 5.4, -17.2, 0.9, 6.6, "pierre");
+  b.add({ k: "spire", x0: -18.7, z0: 5.1, x1: -16.9, z1: 6.9, y: 2.1, h: 0.9, m: "tuile" });
+  logPile(b, -19.2, 10.4, -15.8, 11.6, 3);
+  tun(b, -12.6, 13);
+  tun(b, -12.6, 14);
+
+  // Deux bidons d'essence (la lampe de l'écurie, la forge) : au coin du réfectoire, dans la ruelle derrière la bibliothèque
+  b.barrel(-19.2, 9.4);
+  b.barrel(-11.2, -13.6);
+
+  // Le clocher, au coin du cloître : une tour où l'on n'entre pas, sa flèche et son horloge
+  b.box(-13, 0, 10.25, -10.25, 11, 13, "pierre");
+  b.add({ k: "spire", x0: -13.3, z0: 9.95, x1: -9.95, z1: 13.3, y: 11, h: 4.6, m: "tuile" });
+  b.add({ k: "clock", x: -11.6, y: 8.6, z: 10.22, nx: 0, nz: -1 });
+
+  // La chapelle, derrière la galerie nord : des bancs bas (on les enjambe), l'autel au fond ; une porte sur la ruelle,
+  // une sur la cour
+  b.house(-10, 12, -1.2, 18, {
+    floors: 1,
+    height: 5.2,
+    open: [
+      { side: "s", at: -6.6, w: 1.6, kind: "door" },
+      { side: "w", at: 14.4, w: 1.4, kind: "door" },
+      { side: "s", at: -3.6, w: 1.2, kind: "win" },
+      { side: "s", at: -9.3, w: 1.1, kind: "win" },
+      { side: "e", at: 14.4, w: 1.4, kind: "win" },
+    ],
+    wall: "pierre",
+    roof: "tuile",
+    roofAxis: "x",
+  });
+  for (const z of [13.6, 15.2]) b.box(-8.6, 0, z, -4.4, 0.42, z + 0.5, "planche");
+  b.box(-2.9, 0, 13.6, -1.9, 1, 16.4, "pierre");
+
+  // La bibliothèque, à étage, derrière la galerie sud : on lit en haut, on tire par les fenêtres
+  b.house(-10, -18, -1.2, -12, {
+    floors: 2,
+    open: [
+      { side: "n", at: -6.6, w: 1.4, kind: "door" },
+      { side: "w", at: -15.6, w: 1.2, kind: "door" },
+      { side: "n", at: -9.2, w: 1.2, kind: "win" },
+      { side: "n", at: -3.4, w: 1.2, kind: "win" },
+      { side: "n", at: -8.8, w: 1.3, kind: "win", floor: 1 },
+      { side: "n", at: -5.4, w: 1.3, kind: "win", floor: 1 },
+      { side: "n", at: -2.6, w: 1.3, kind: "win", floor: 1 },
+      { side: "e", at: -16, w: 1.3, kind: "win", floor: 1 },
+      { side: "w", at: -16.8, w: 1.3, kind: "win", floor: 1 },
+    ],
+    stairs: { axis: "x", start: -9.6, dir: 1, c0: -17.6, c1: -16.2 },
+    wall: "crepi2",
+    roof: "tuile",
+    roofAxis: "x",
+  });
+  b.box(-5.2, 0, -17.6, -1.6, 2.1, -17.2, "planche");
+
+  // Le cloître : le mur de la galerie ouest (sa porte au milieu), les murs nord et sud jusqu'au milieu (une porte chacun)
+  b.wall("z", -10.25, 10.25, -10, 0.5, 0, 4, [{ a: -1.1, b: 1.1, y0: 0, y1: 2.7 }], "pierre");
+  b.wall("x", -9.75, 0, 10, 0.5, 0, 4, [{ a: -5.9, b: -4.5, y0: 0, y1: 2.5 }], "pierre");
+  b.wall("x", -9.75, 0, -10, 0.5, 0, 4, [{ a: -5.9, b: -4.5, y0: 0, y1: 2.5 }], "pierre");
+  // Les arcades : des colonnes tous les deux mètres, leur linteau
+  for (const z of [-7, -5, -3, -1, 1, 3, 5, 7]) column(b, -7, z);
+  for (const x of [-5, -3, -1]) {
+    column(b, x, 7);
+    column(b, x, -7);
+  }
+  b.box(-7.36, 2.72, -7.36, -6.64, 3.05, 7.36, "pierre");
+  b.box(-6.64, 2.72, 6.64, 0, 3.05, 7.36, "pierre");
+  b.box(-6.64, 2.72, -7.36, 0, 3.05, -6.64, "pierre");
+  // La toiture de la galerie ouest (celles du nord et du sud font toute la longueur)
+  b.box(-10.25, 3.05, -6.64, -6.64, 3.3, 6.64, "tuile");
+  b.add({ k: "roof", x0: -10.6, z0: -10.6, x1: -6.4, z1: 10.6, y: 3.3, h: 1.1, axis: "z", m: "tuile", wall: "pierre" });
+  b.add({ k: "patch", x0: -9.75, z0: -9.75, x1: -7.4, z1: 9.75, m: "pierre" });
+}
+
+function cloitre(): GameMap {
+  const b = new Builder();
+  b.box(-27, -1, -18, 27, 0, 18, "pave");
+  fence(b, -27, -18, 27, 18);
+  // Le mur d'enceinte de l'abbaye, tout autour
+  b.box(-27, 0, -18, 27, 3.4, -17.6, "pierre");
+  b.box(-27, 0, 17.6, 27, 3.4, 18, "pierre");
+  b.box(-27, 0, -17.6, -26.6, 3.4, 17.6, "pierre");
+  b.box(26.6, 0, -17.6, 27, 3.4, 17.6, "pierre");
+  // Les galeries nord et sud, d'un bout à l'autre
+  b.box(-10.25, 3.05, 6.64, 10.25, 3.3, 10.25, "tuile");
+  b.box(-10.25, 3.05, -10.25, 10.25, 3.3, -6.64, "tuile");
+  b.add({ k: "roof", x0: -10.6, z0: 6.4, x1: 10.6, z1: 10.6, y: 3.3, h: 1.1, axis: "x", m: "tuile", wall: "pierre" });
+  b.add({ k: "roof", x0: -10.6, z0: -10.6, x1: 10.6, z1: -6.4, y: 3.3, h: 1.1, axis: "x", m: "tuile", wall: "pierre" });
+  b.add({ k: "patch", x0: -7.4, z0: 7.4, x1: 7.4, z1: 9.75, m: "pierre" });
+  b.add({ k: "patch", x0: -7.4, z0: -9.75, x1: 7.4, z1: -7.4, m: "pierre" });
+  // Le jardin du cloître : l'herbe, quatre parterres, deux arbres, deux haies basses, la fontaine au milieu (sa
+  // margelle s'enjambe)
+  b.add({ k: "patch", x0: -6.64, z0: -6.64, x1: 6.64, z1: 6.64, m: "herbe" });
+  for (const [x0, z0] of [
+    [-5.9, 1.9],
+    [1.9, 1.9],
+    [-5.9, -5.9],
+    [1.9, -5.9],
+  ] as const)
+    b.box(x0, 0, z0, x0 + 4, 0.3, z0 + 4, "terre");
+  b.tree(-3.9, 3.9, 6.2, 2.4);
+  b.tree(3.9, -3.9, 6.2, 2.4);
+  b.box(1.9, 0, 1.9, 5.9, 0.95, 2.45, "herbe");
+  b.box(5.35, 0, 2.45, 5.9, 0.95, 5.9, "herbe");
+  b.box(-5.9, 0, -2.45, -1.9, 0.95, -1.9, "herbe");
+  b.box(-5.9, 0, -5.9, -5.35, 0.95, -2.45, "herbe");
+  b.box(-1.5, 0, 1.2, 1.2, 0.42, 1.5, "pierre");
+  b.box(-1.2, 0, -1.5, 1.5, 0.42, -1.2, "pierre");
+  b.box(1.2, 0, -1.2, 1.5, 0.42, 1.5, "pierre");
+  b.box(-1.5, 0, -1.5, -1.2, 0.42, 1.2, "pierre");
+  b.add({ k: "water", x0: -1.2, z0: -1.2, x1: 1.2, z1: 1.2, y: 0.3 });
+  // Au fond des deux recoins, derrière la chapelle : un banc de pierre
+  b.box(-0.9, 0, 16.7, 0.9, 0.45, 17.2, "pierre");
+  b.box(-0.9, 0, -17.2, 0.9, 0.45, -16.7, "pierre");
+
+  const spawns: [Spawn[], Spawn[]] = [[], []];
+  const ffa: Spawn[] = [];
+  for (const s of [1, -1] as const) {
+    b.s = s;
+    cloitreSide(b);
+    const team = s === 1 ? 0 : 1;
+    spawns[team] = [
+      b.spawn(-24.8, -2.4, 0, -2.4),
+      b.spawn(-24.8, 2.4, 0, 2.4),
+      b.spawn(-23.2, -9.6, 0, -6),
+      b.spawn(-24, 9.6, 0, 6),
+      b.spawn(-21.4, 0, 0, 0),
+    ];
+    ffa.push(
+      b.spawn(-23.6, 0, 0, 0),
+      b.spawn(-15.2, 8.2, 0, 0),
+      b.spawn(-4.2, 11.1, 0, 11.1),
+      b.spawn(-8.5, -4.6, 0, 0),
+      b.spawn(-15.4, -2.6, 0, 0),
+      b.spawn(-16.8, -14.8, -16.8, 0),
+    );
+  }
+  b.s = 1;
+  return {
+    id: "cloitre",
+    ...MAP_NAMES.cloitre,
+    boxes: b.boxes,
+    decor: b.decor,
+    bounds: { x0: -27, z0: -18, x1: 27, z1: 18 },
+    spawns,
+    ffa,
+    flags: [
+      { x: -24.2, y: 0, z: 0 },
+      { x: 24.2, y: 0, z: 0 },
+    ],
+    zone: { x: 0, z: 0, r: 5 },
+    depots: [
+      { x: 11.6, y: 0, z: -15.4 },
+      { x: 11.4, y: 0, z: 3.6 },
+    ],
+    points: [
+      { x: -14.6, y: 0, z: 7.4 },
+      { x: 0, y: 0, z: 0 },
+      { x: 14.6, y: 0, z: -7.4 },
+    ],
+    light: "soir",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Le Fortin (une petite carte, pour 2 à 4 joueurs)
+// ---------------------------------------------------------------------------
+
+/** Des créneaux sur le bord d'un rempart : un merlon tous les 1,8 m, centrés sur `centers`, le long de `axis` */
+function merlons(b: Builder, axis: "x" | "z", centers: number[], c0: number, c1: number, y: number) {
+  for (const a of centers) {
+    if (axis === "x") b.box(a - 0.5, y, c0, a + 0.5, y + 0.95, c1, "pierre");
+    else b.box(c0, y, a - 0.5, c1, y + 0.95, a + 0.5, "pierre");
+  }
+}
+
+/** Les rampes : de -10,8 à 10,8, tous les 1,8 m (le même dessin des deux côtés du demi-tour) */
+const MERLONS_X = Array.from({ length: 13 }, (_, k) => -10.8 + k * 1.8);
+
+function fortinSide(b: Builder) {
+  // Le rempart ouest, sa porte au milieu (le chemin de ronde passe au-dessus), ses créneaux côté dehors
+  b.box(-12, 0, -6.5, -10, 3.2, -1.6, "pierre");
+  b.box(-12, 0, 1.6, -10, 3.2, 6.5, "pierre");
+  b.box(-12, 2.8, -1.6, -10, 3.2, 1.6, "pierre");
+  merlons(b, "z", [-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4], -12, -11.5, 3.2);
+  // Le bastion du nord-ouest : une plate-forme au niveau du chemin de ronde, crénelée, qui voit le rivage
+  b.box(-16, 0, 6.5, -12, 3.2, 11, "pierre");
+  merlons(b, "z", [7.3, 9.1, 10.5], -16, -15.5, 3.2);
+  merlons(b, "x", [-15.3, -13.5], 10.5, 11, 3.2);
+  // L'escalier qui monte au chemin de ronde, contre le rempart nord
+  gentleStairs(b, "x", -6.6, -1, 5.3, 6.5, 0, 3.2, "pierre");
+
+  // La poudrière : une petite salle voûtée, une porte sur la cour ; des tonneaux et des caisses de boulets
+  b.house(-9.4, 1.8, -5.2, 4.9, {
+    floors: 1,
+    height: 3,
+    open: [{ side: "s", at: -7.9, w: 1.3, kind: "door" }],
+    wall: "pierre",
+    roof: "tuile",
+    roofAxis: "x",
+  });
+  caskRack(b, -8.6, -5.4, -4.2);
+  b.crate(-3.6, -4.6, 1.1);
+  b.crate(-3.6, -3.5, 1.1, 2.2);
+  b.add({ k: "patch", x0: -9.8, z0: -6.3, x1: 0, z1: 6.3, m: "pave" });
+
+  // La batterie, à la base : le corps de garde, des sacs de sable en arc, une charrette de munitions, des caisses
+  b.house(-27, -15, -22, -10.5, {
+    floors: 1,
+    height: 3.2,
+    open: [
+      { side: "n", at: -25.6, w: 1.3, kind: "door" },
+      { side: "e", at: -13.6, w: 1.2, kind: "win" },
+      { side: "n", at: -23.6, w: 1.1, kind: "win" },
+    ],
+    wall: "crepi",
+    roof: "tuile",
+    roofAxis: "x",
+  });
+  b.sandbags(-19.6, -5.6, -19, -2.2);
+  b.sandbags(-19.6, 2.2, -19, 5.6);
+  b.sandbags(-22.6, 7.2, -20.4, 7.8);
+  b.sandbags(-22.6, -7.8, -20.4, -7.2);
+  farmCart(b, -26.6, 4.2, -25, 6.8, 1);
+  b.crate(-22.6, -5.4);
+  b.crate(-22.6, -4.2, 1.2, 2.4);
+  tun(b, -26.4, -7.4);
+  b.add({ k: "patch", x0: -24, z0: -1.3, x1: -12, z1: 1.3, m: "terre" });
+
+  // Le rivage au nord du fort : des rochers, le chemin de terre ; deux bidons de pétrole (la lanterne du phare)
+  boulders(b, -20.5, 15.4, 1.7, 1.9, 7);
+  boulders(b, -8, 16.1, 1.4, 1.5, 11);
+  boulders(b, -13, 14.9, 1.1, 1.2, 13);
+  b.add({ k: "patch", x0: -26, z0: 11.6, x1: -2, z1: 13.6, m: "terre" });
+  b.barrel(-22.6, 12.8);
+  // Le flanc sud : la lande, des rochers, un arbre penché par le vent ; un bidon contre le mur du fort
+  boulders(b, -20.5, -15.6, 1.8, 2.2, 5);
+  boulders(b, -6, -15.8, 1.5, 1.6, 9);
+  b.tree(-16.5, -15.4, 5.6, 2.3);
+  b.barrel(-13, -9.4);
+}
+
+function fortin(): GameMap {
+  const b = new Builder();
+  b.box(-28, -1, -18, 28, 0, 18, "herbe");
+  fence(b, -28, -18, 28, 18);
+  // La mer au nord, au pied de la digue
+  b.add({ k: "water", x0: -300, z0: 18, x1: 300, z1: 320, y: -1.3 });
+  b.add({ k: "quay", x0: -28, x1: 28, z: 18, y0: -2.5, y1: 0 });
+  // Les remparts nord et sud, d'un bout à l'autre, crénelés côté dehors
+  b.box(-12, 0, 6.5, 12, 3.2, 8.5, "pierre");
+  b.box(-12, 0, -8.5, 12, 3.2, -6.5, "pierre");
+  merlons(b, "x", MERLONS_X, 8, 8.5, 3.2);
+  merlons(b, "x", MERLONS_X, -8.5, -8, 3.2);
+  // La cour : le puits au milieu (sa margelle s'enjambe)
+  b.box(-1.4, 0, 1.1, 1.1, 0.4, 1.4, "pierre");
+  b.box(-1.1, 0, -1.4, 1.4, 0.4, -1.1, "pierre");
+  b.box(1.1, 0, -1.1, 1.4, 0.4, 1.4, "pierre");
+  b.box(-1.4, 0, -1.4, -1.1, 0.4, 1.1, "pierre");
+  b.add({ k: "water", x0: -1.1, z0: -1.1, x1: 1.1, z1: 1.1, y: 0.1 });
+
+  const spawns: [Spawn[], Spawn[]] = [[], []];
+  const ffa: Spawn[] = [];
+  for (const s of [1, -1] as const) {
+    b.s = s;
+    fortinSide(b);
+    const team = s === 1 ? 0 : 1;
+    spawns[team] = [
+      b.spawn(-25.6, -2.6, 0, -2.6),
+      b.spawn(-25.6, 2.6, 0, 2.6),
+      b.spawn(-23.4, -7.2, 0, -4),
+      b.spawn(-23.4, 8.4, 0, 6),
+      b.spawn(-21.4, 0, 0, 0),
+    ];
+    ffa.push(
+      b.spawn(-23.5, 0, 0, 0),
+      b.spawn(-17, 10.2, 0, 10.2),
+      b.spawn(-16.6, -12.4, 0, -6),
+      b.spawn(-6.8, -2.4, 0, 0),
+      b.spawn(-3, 12.4, 0, 12.4),
+    );
+  }
+  b.s = 1;
+  return {
+    id: "fortin",
+    ...MAP_NAMES.fortin,
+    boxes: b.boxes,
+    decor: b.decor,
+    bounds: { x0: -28, z0: -18, x1: 28, z1: 18 },
+    spawns,
+    ffa,
+    flags: [
+      { x: -24.5, y: 0, z: 0 },
+      { x: 24.5, y: 0, z: 0 },
+    ],
+    zone: { x: 0, z: 0, r: 5 },
+    depots: [
+      { x: 12.6, y: 0, z: -12 },
+      { x: 13.4, y: 0, z: 11.5 },
+    ],
+    points: [
+      { x: -15.5, y: 0, z: 12.6 },
+      { x: 0, y: 0, z: 0 },
+      { x: 15.5, y: 0, z: -12.6 },
+    ],
+    light: "aube",
+    sea: true,
+  };
+}
+
+const BUILD: Record<MapId, () => GameMap> = {
+  hameau,
+  gare,
+  port,
+  col,
+  ruines,
+  desert,
+  usine,
+  aerodrome,
+  carriere,
+  vignoble,
+  cloitre,
+  fortin,
+};
 const cache = new Map<MapId, GameMap>();
 
 /**

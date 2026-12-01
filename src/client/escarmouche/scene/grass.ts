@@ -48,6 +48,10 @@ export function buildGrass(gm: GameMap, world: World, q: Quality): THREE.Mesh | 
   for (const b of gm.boxes) if (b.m === "herbe" && b.y1 < 0.6) areas.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: Math.max(0, b.y1) });
   for (const d of gm.decor) if (d.k === "patch" && d.m === "herbe") areas.push({ x0: d.x0, z0: d.z0, x1: d.x1, z1: d.z1, y: 0.012 });
   if (areas.length === 0) return null;
+  // Rien dans l'eau (un puits, un bassin), ni sur un chemin de terre ou un pavé posé sur le pré
+  const bare: { x0: number; z0: number; x1: number; z1: number }[] = [];
+  for (const d of gm.decor) if (d.k === "water" || (d.k === "patch" && d.m !== "herbe")) bare.push(d);
+  const isBare = (x: number, z: number) => bare.some((d) => x > d.x0 - 0.2 && x < d.x1 + 0.2 && z > d.z0 - 0.2 && z < d.z1 + 0.2);
   let seed = 7;
   const r = () => {
     seed = (seed * 16807) % 2147483647;
@@ -59,6 +63,7 @@ export function buildGrass(gm: GameMap, world: World, q: Quality): THREE.Mesh | 
     for (let k = 0; k < n && spots.length < cap; k++) {
       const x = a.x0 + r() * (a.x1 - a.x0);
       const z = a.z0 + r() * (a.z1 - a.z0);
+      if (isBare(x, z)) continue;
       // Pas dans un mur, ni sous une caisse
       if (world.overlaps(x - 0.15, a.y + 0.02, z - 0.15, x + 0.15, a.y + 0.5, z + 0.15)) continue;
       spots.push({ x, y: a.y, z, s: 0.65 + r() * 0.45, a: r() * Math.PI });

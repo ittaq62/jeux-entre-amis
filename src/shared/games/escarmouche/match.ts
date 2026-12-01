@@ -1,7 +1,7 @@
 // Une partie d'Escarmouche, telle que le serveur la mène : les soldats, leurs balles (cherchées là où le tireur voyait
 // ses cibles), les grenades, les éliminations et les retours au combat, la zone, les drapeaux, et la fin.
 
-import { getMap, MAP_IDS, type MapId } from "./maps.ts";
+import { getMap, isSmallMap, MAP_IDS, SMALL_MAP_IDS, SMALL_MAP_MAX, type MapId } from "./maps.ts";
 import { goalOf, MODE_INFO, type EscarmoucheSettings, type Mode } from "./rules.ts";
 import {
   defOf,
@@ -362,7 +362,9 @@ export interface FighterInit {
 
 export function createMatch(settings: EscarmoucheSettings, players: FighterInit[], seed: number): Match {
   const holder: RngHolder = { rng: seed >>> 0 };
-  const map = settings.map === "hasard" ? MAP_IDS[Math.floor(random(holder) * MAP_IDS.length)]! : settings.map;
+  // Au hasard : une petite carte quand on est peu (4 soldats au plus, bots compris), une grande sinon
+  const pool = players.length <= SMALL_MAP_MAX ? SMALL_MAP_IDS : MAP_IDS.filter((id) => !isSmallMap(id));
+  const map = settings.map === "hasard" ? pool[Math.floor(random(holder) * pool.length)]! : settings.map;
   const teams = isTeamMode(settings.mode);
   const m: Match = {
     rng: holder.rng,

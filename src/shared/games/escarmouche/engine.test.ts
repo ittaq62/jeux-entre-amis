@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { botCommand, buildNav, findPath, nearestNode, newBotMemory } from "./bot.ts";
-import { decorSolids, getMap, MAP_IDS, yawToward, type MapId } from "./maps.ts";
+import { decorSolids, getMap, isSmallMap, MAP_IDS, SMALL_MAP_IDS, SMALL_MAP_MAX, yawToward, type MapId } from "./maps.ts";
 import {
   applyCmd,
   chooseNext,
@@ -126,6 +126,35 @@ describe("Escarmouche : les cartes", () => {
     expect(nav.py[up]).toBeCloseTo(3.2, 1);
     const path = findPath(nav, nearestNode(nav, -43, 0, 0), up, 20000);
     expect(path.length).toBeGreaterThan(5);
+  });
+});
+
+describe("Escarmouche : les petites cartes", () => {
+  const players = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, team: i % 2, bot: i > 0, primary: "fa" as const }));
+
+  it("au hasard, une petite carte à 4 soldats ou moins (bots compris), une grande au-delà", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const n of [2, 3, SMALL_MAP_MAX]) expect(isSmallMap(createMatch(settings({ map: "hasard" }), players(n), seed).map)).toBe(true);
+      for (const n of [SMALL_MAP_MAX + 1, 6])
+        expect(isSmallMap(createMatch(settings({ map: "hasard" }), players(n), seed).map)).toBe(false);
+    }
+    // Toutes les petites cartes finissent par sortir
+    const drawn = new Set(Array.from({ length: 40 }, (_, seed) => createMatch(settings({ map: "hasard" }), players(3), seed + 1).map));
+    expect([...drawn].sort()).toEqual([...SMALL_MAP_IDS].sort());
+  });
+
+  it("la carte choisie par l'hôte est gardée, petite ou grande, quel que soit le nombre de joueurs", () => {
+    expect(createMatch(settings({ map: "hameau" }), players(2), 1).map).toBe("hameau");
+    expect(createMatch(settings({ map: "fortin" }), players(6), 1).map).toBe("fortin");
+  });
+
+  it("une petite carte tient à peu près un tiers de la place d'une grande (moins de 40 %)", () => {
+    const area = (id: MapId) => {
+      const b = getMap(id).bounds;
+      return (b.x1 - b.x0) * (b.z1 - b.z0);
+    };
+    for (const small of SMALL_MAP_IDS)
+      for (const big of MAP_IDS.filter((id) => !isSmallMap(id))) expect(area(small)).toBeLessThan(area(big) * 0.4);
   });
 });
 
@@ -417,6 +446,16 @@ describe("Escarmouche : les bots", () => {
     ["drapeau", "vignoble"],
     ["sabotage", "vignoble"],
     ["zone", "vignoble"],
+    ["equipes", "cloitre"],
+    ["conquete", "cloitre"],
+    ["drapeau", "cloitre"],
+    ["sabotage", "cloitre"],
+    ["zone", "cloitre"],
+    ["equipes", "fortin"],
+    ["conquete", "fortin"],
+    ["drapeau", "fortin"],
+    ["sabotage", "fortin"],
+    ["zone", "fortin"],
   ] as [Mode, MapId][]) {
     it(`${mode} sur ${map} : six bots jouent deux minutes, se déplacent, tirent et s'éliminent`, () => {
       const m = createMatch(

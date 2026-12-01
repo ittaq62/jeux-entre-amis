@@ -42,6 +42,19 @@ const VIEWS: Record<MapId, View[]> = {
     { name: "Le quai du milieu", x: -15, y: 1.62, z: -3, yaw: yawTo(-15, -3, 0, 0), pitch: 0 },
     { name: "Du drapeau C", x: 20, y: 1.62, z: -12.5, yaw: yawTo(20, -12.5, 0, 0), pitch: 0 },
   ],
+  fortin: [
+    { name: "La batterie, vers le fort", x: -24, y: 1.62, z: 3.4, yaw: yawTo(-24, 3.4, 0, 0), pitch: 0.04 },
+    { name: "La cour et son puits", x: -8.4, y: 1.62, z: -1.6, yaw: yawTo(-8.4, -1.6, 2, 1), pitch: 0 },
+    { name: "Du bastion", x: -14.6, y: 4.82, z: 9.6, yaw: yawTo(-14.6, 9.6, 0, 2), pitch: -0.1 },
+    { name: "Le chemin du rivage", x: -24, y: 1.62, z: 12.6, yaw: yawTo(-24, 12.6, 0, 12), pitch: 0.02 },
+  ],
+  cloitre: [
+    { name: "La porterie, vers le cloître", x: -23, y: 1.62, z: 1.5, yaw: yawTo(-23, 1.5, 0, 0), pitch: 0.02 },
+    { name: "Le jardin, de la galerie", x: -8.6, y: 1.62, z: -5.6, yaw: yawTo(-8.6, -5.6, 3, 2), pitch: 0 },
+    { name: "La cour des cuisines", x: -21, y: 1.62, z: 8.6, yaw: yawTo(-21, 8.6, -10, 6), pitch: 0.04 },
+    { name: "De la bibliothèque", x: -6, y: 4.82, z: -12.9, yaw: yawTo(-6, -12.9, 2, 0), pitch: -0.14 },
+    { name: "La ruelle du clocher", x: 8, y: 1.62, z: 11.1, yaw: yawTo(8, 11.1, -10, 11.1), pitch: 0.06 },
+  ],
   port: [
     { name: "La base, vers le portique", x: -42, y: 1.62, z: 1, yaw: yawTo(-42, 1, 0, 0), pitch: 0.04 },
     { name: "Entre les conteneurs", x: -30, y: 1.62, z: 3, yaw: yawTo(-30, 3, 0, -2), pitch: 0.02 },
