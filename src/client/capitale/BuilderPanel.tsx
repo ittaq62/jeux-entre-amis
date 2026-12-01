@@ -259,6 +259,8 @@ export function BuilderPanel({ g, square, me, phone, act, cells, onPreview, onSw
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       if (t instanceof HTMLElement && t.isContentEditable) return;
+      // Une fenêtre ouverte (les règles…) : Échap la ferme elle, sans fermer le chantier ni démolir derrière
+      if (document.querySelector(".modal-backdrop")) return;
       if (e.key === "r" || e.key === "R") {
         if (tool.kind === "place" || tool.kind === "move") setTool({ ...tool, rot: (tool.rot + 1) & 3 });
       } else if (e.key === "Escape") {

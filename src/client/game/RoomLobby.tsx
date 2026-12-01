@@ -2,11 +2,12 @@ import { tableTeamName } from "../../shared/games/teams.ts";
 import { DEFAULT_SETTINGS, effectiveRules, type EndMode, type UnoBotLevel, type UnoSettings } from "../../shared/games/uno/engine.ts";
 import { MAX_PLAYERS, type RoomClientMessage, type RoomView } from "../../shared/protocol.ts";
 import { applyDrawnRules } from "../../shared/randomRules.ts";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { Check, Options } from "../components/ui.tsx";
 import { usePrefs } from "../stores/prefs.ts";
 import { BackPicker } from "./BackPicker.tsx";
 import { CrewCountField, crewProblem, CrewsPanel } from "./Crews.tsx";
-import { drawLock, RandomRulesField, tableDraw } from "./RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "./RandomRules.tsx";
 import { TableLobby, TableSize } from "./TableLobby.tsx";
 
 interface LobbyProps {
@@ -52,11 +53,7 @@ export function RoomLobby({ room, send, ...rest }: LobbyProps) {
   const setPrefs = usePrefs((p) => p.set);
   const mine = room.seats.find((seat) => seat.id === room.you.seatId);
 
-  const endLabel = s.endMode === "points" ? `en ${s.targetScore} points` : s.endMode === "ranking" ? "jusqu'au dernier" : "premier à finir";
-  const turnLabel = s.turnSeconds ? `${s.turnSeconds < 60 ? `${s.turnSeconds} s` : "1 min"} pour jouer` : "sans limite de temps";
-  const summary = [s.variant === "nomercy" ? "UNO No Mercy" : "UNO classique", endLabel, turnLabel, count ? `${count} équipes` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = unoSummary(room);
 
   return (
     <TableLobby
@@ -125,13 +122,7 @@ export function RoomLobby({ room, send, ...rest }: LobbyProps) {
               max={MAX_PLAYERS}
               disabled={!isHost}
               onChange={(teamCount) => update({ teamCount })}
-              win={
-                s.endMode === "points"
-                  ? "On voit la main de ses coéquipiers, et leurs points s'additionnent pour l'objectif."
-                  : s.endMode === "ranking"
-                    ? "On voit la main de ses coéquipiers ; la première équipe à avoir vidé toutes ses mains gagne."
-                    : "On voit la main de ses coéquipiers ; la première main vidée fait gagner toute l'équipe."
-              }
+              win={unoTeamText(s)}
             />
           )}
         </>
@@ -215,6 +206,37 @@ export function RoomLobby({ room, send, ...rest }: LobbyProps) {
       }
       help={<UnoHelp settings={s} />}
     />
+  );
+}
+
+/** Les règles de la table en une ligne : à côté du départ au salon, et en tête des règles pendant la partie */
+export function unoSummary(room: RoomView): string {
+  const s = applyDrawnRules("uno", room.settings.uno, DEFAULT_SETTINGS, tableDraw(room));
+  const count = room.tour ? 0 : (s.teamCount ?? 0);
+  const endLabel = s.endMode === "points" ? `en ${s.targetScore} points` : s.endMode === "ranking" ? "jusqu'au dernier" : "premier à finir";
+  const turnLabel = s.turnSeconds ? `${s.turnSeconds < 60 ? `${s.turnSeconds} s` : "1 min"} pour jouer` : "sans limite de temps";
+  return [s.variant === "nomercy" ? "UNO No Mercy" : "UNO classique", endLabel, turnLabel, count ? `${count} équipes` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Ce que changent les équipes, selon la fin de partie */
+function unoTeamText(s: UnoSettings): string {
+  return s.endMode === "points"
+    ? "On voit la main de ses coéquipiers, et leurs points s'additionnent pour l'objectif."
+    : s.endMode === "ranking"
+      ? "On voit la main de ses coéquipiers ; la première équipe à avoir vidé toutes ses mains gagne."
+      : "On voit la main de ses coéquipiers ; la première main vidée fait gagner toute l'équipe.";
+}
+
+/** « Règles » pendant la partie : les mêmes qu'au salon, celles tirées au sort et les équipes de la table comprises */
+export function UnoRulesButton({ room }: { room: RoomView }) {
+  const s = applyDrawnRules("uno", room.settings.uno, DEFAULT_SETTINGS, tableDraw(room));
+  const teamed = room.seats.some((x) => x.team !== undefined);
+  return (
+    <RulesButton summary={unoSummary(room)} drawn={<DrawnRulesNote room={room} />} teams={teamed ? unoTeamText(s) : null}>
+      <UnoHelp settings={s} />
+    </RulesButton>
   );
 }
 

@@ -44,6 +44,7 @@ import { useGateClock, useLoadedSignal } from "../lib/loadGate.ts";
 import { FirstSecondsPanel } from "../game/FirstSecondsPanel.tsx";
 import { GameLoading, GateCountdown, loadingShown, type LoadingTheme } from "../game/GameLoading.tsx";
 import { DrawnRulesNote } from "../game/RandomRules.tsx";
+import { CapitaleRulesButton } from "./CapitaleLobby.tsx";
 import { BuilderPanel, type CellHandler } from "./BuilderPanel.tsx";
 import type { BuilderPreview } from "./scene/builderCity.ts";
 import { MenuSound, SoundButton, SoundToggle } from "../components/SoundSettings.tsx";
@@ -537,6 +538,7 @@ export function CapitaleTable({ room, batch, send, emotes, serverOffset, unread,
           >
             <Icon name="list" />
           </button>
+          <CapitaleRulesButton room={room} />
           <SoundButton>
             <SoundToggle label="Musique pendant la partie" checked={music} onChange={(v) => setPrefs({ tourMusic: v })} />
           </SoundButton>

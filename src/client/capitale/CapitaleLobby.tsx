@@ -21,7 +21,8 @@ import {
   type TeamCount,
 } from "../../shared/games/capitale/engine.ts";
 import { applyDrawnRules } from "../../shared/randomRules.ts";
-import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { TOKENS, type TokenId } from "../../shared/games/capitale/tokens.ts";
 import { SHOP_BY_ID, tokenItem } from "../../shared/shop.ts";
 import { CAPITALE_MAX_PLAYERS, type CapitaleClientMessage, type CapitaleRoomView } from "../../shared/protocol.ts";
@@ -34,7 +35,7 @@ import { usePrefs } from "../stores/prefs.ts";
 import { useMyItems } from "../stores/shop.ts";
 import { money } from "./boardUi.ts";
 import { tokenThumbnails } from "./scene/tokens.ts";
-import { pawnColor, seatTeams, teamColor, TeamMark } from "./teamsUi.tsx";
+import { inTeams, pawnColor, seatTeams, teamColor, TeamMark, teamRulesText } from "./teamsUi.tsx";
 import { MONOPOLY_RULE, TeamRules } from "./TeamRules.tsx";
 import { BuilderRules } from "./BuilderRules.tsx";
 
@@ -182,13 +183,7 @@ export function CapitaleLobby({ room, send, ...rest }: Props) {
   const sizes = Array.from({ length: count }, (_, k) => room.seats.filter((x) => x.team === k).length);
   const teamsOk = !count || (sizes.every((n) => n === sizes[0]) && (sizes[0] ?? 0) >= 2);
 
-  const endLabel =
-    (s.end === "timed" ? (s.minutes === 60 ? "partie d'une heure" : `partie de ${s.minutes} min`) : "jusqu'à la faillite") +
-    (s.monopoly ? " ou Monopole" : "");
-  const turnLabel = s.turnSeconds ? `${s.turnSeconds < 60 ? `${s.turnSeconds} s` : "1 min"} par décision` : "sans limite de temps";
-  const summary = [s.builder ? "Capitale Builder" : "Capitale classique", endLabel, turnLabel, count ? `${count} équipes` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = capitaleSummary(room);
 
   return (
     <TableLobby
@@ -383,6 +378,38 @@ export function CapitaleLobby({ room, send, ...rest }: Props) {
       }
       help={<CapitaleHelp s={s} teams={count > 0} />}
     />
+  );
+}
+
+/** Les règles de la table en une ligne : à côté du départ au salon, et en tête des règles pendant la partie */
+export function capitaleSummary(room: CapitaleRoomView): string {
+  const s = applyDrawnRules("capitale", room.settings.capitale, DEFAULT_SETTINGS, tableDraw(room));
+  const count = s.teamCount ?? 0;
+  const endLabel =
+    (s.end === "timed" ? (s.minutes === 60 ? "partie d'une heure" : `partie de ${s.minutes} min`) : "jusqu'à la faillite") +
+    (s.monopoly ? " ou Monopole" : "");
+  const turnLabel = s.turnSeconds ? `${s.turnSeconds < 60 ? `${s.turnSeconds} s` : "1 min"} par décision` : "sans limite de temps";
+  return [s.builder ? "Capitale Builder" : "Capitale classique", endLabel, turnLabel, count ? `${count} équipes` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** « Règles » pendant la partie : les mêmes qu'au salon, celles tirées au sort et les équipes de la table comprises */
+export function CapitaleRulesButton({ room }: { room: CapitaleRoomView }) {
+  const s = applyDrawnRules("capitale", room.settings.capitale, DEFAULT_SETTINGS, tableDraw(room));
+  const g = room.capitale;
+  const teams = g ? inTeams(g) : (s.teamCount ?? 0) > 0;
+  // Loyer, dons, héritage et victoire d'équipe, tels que la partie les joue
+  const rules = teamRulesText(g ?? { settings: s }).join(", ");
+  return (
+    <RulesButton
+      summary={capitaleSummary(room)}
+      drawn={<DrawnRulesNote room={room} />}
+      teams={teams ? `${rules.charAt(0).toUpperCase()}${rules.slice(1)}.` : null}
+    >
+      <CapitaleHelp s={s} teams={teams} />
+      {s.builder && <BuilderRules specials={s.specials} monopoly={Boolean(s.monopoly)} />}
+    </RulesButton>
   );
 }
 

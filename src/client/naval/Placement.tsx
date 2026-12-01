@@ -143,6 +143,8 @@ export function PlacementBoard({ room, g, me, send, serverOffset, w, h, phone, s
   // Raccourci clavier : R pour tourner le navire choisi
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Une fenêtre ouverte (les règles…) : la touche est pour elle
+      if (document.querySelector(".modal-backdrop")) return;
       if ((e.key === "r" || e.key === "R") && selected !== null) rotate(selected);
     };
     window.addEventListener("keydown", onKey);

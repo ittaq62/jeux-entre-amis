@@ -1151,11 +1151,43 @@
   .round-hud {
     position: static;
     translate: none;
+    min-width: 0;
     margin: 0 auto;
   }
 
+  /* Le titre passe sur deux lignes avant que le chrono ne raccourcisse */
+  .bricks-root .table-title {
+    flex-shrink: 1000;
+  }
+
+  /* Le chrono ne pousse jamais les boutons de l'en-tête hors de l'écran : il s'abrège en dernier recours */
   .round-clock {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 20px;
+  }
+}
+
+/* Téléphone étroit : les boutons de l'en-tête (règles, son, discussion) se resserrent et le chrono rapetisse un peu, pour
+   qu'il reste entier dès 360 px de large */
+@media (max-width: 400px) {
+  .bricks-root:not(.is-flat) .table-top-actions .btn-icon {
+    width: 36px;
+  }
+
+  .bricks-root:not(.is-flat) .round-clock {
+    font-size: 17px;
+  }
+
+  .bricks-root:not(.is-flat) .table-top {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 370px) {
+  .bricks-root:not(.is-flat) .round-clock {
+    font-size: 16px;
   }
 }
 

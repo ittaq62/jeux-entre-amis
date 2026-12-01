@@ -22,6 +22,7 @@ import { BombBlast, BombBurst } from "./bombs/BombFx.tsx";
 import { bombSounds, bombTheme, bombVars } from "./bombs/theme.ts";
 import { FuseRope, ropeStart } from "./FuseRope.tsx";
 import { MecheGameOver } from "./MecheGameOver.tsx";
+import { MecheRulesButton } from "./MecheLobby.tsx";
 import { useTyping, type EventBatch, type RefusedWord } from "./useMecheRoom.ts";
 import { screenSize } from "../lib/viewport.ts";
 import { MenuSound, SoundButton } from "../components/SoundSettings.tsx";
@@ -445,7 +446,8 @@ export function MecheTable({
     setText("");
     setRejected(null);
     if (lastTyped.current.timer) clearTimeout(lastTyped.current.timer);
-    if (canType && !chatOpen) input.current?.focus({ preventScroll: true });
+    // Une fenêtre ouverte (les règles…) garde la main : le champ ne la lui reprend pas
+    if (canType && !chatOpen && !document.querySelector(".modal-backdrop")) input.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.turn, g.phase, canType]);
 
@@ -469,6 +471,8 @@ export function MecheTable({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (chatOpen || menuOpen || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      // Une fenêtre ouverte (les règles…) : la frappe est pour elle, le champ ne la reprend pas
+      if (document.querySelector(".modal-backdrop")) return;
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
       input.current?.focus({ preventScroll: true });
@@ -561,7 +565,8 @@ export function MecheTable({
       onPointerDown={(e) => {
         // À la souris : cliquer à côté rend la main au clavier
         const el = e.target as HTMLElement;
-        if (e.pointerType === "mouse" && canType && !el.closest(INTERACTIVE)) {
+        // (Une fenêtre ouverte depuis la table, comme les règles, est à part : on y lit sans rendre la main au champ)
+        if (e.pointerType === "mouse" && canType && !el.closest(INTERACTIVE) && !el.closest(".modal-backdrop")) {
           setTimeout(() => input.current?.focus({ preventScroll: true }), 0);
         }
       }}
@@ -569,7 +574,7 @@ export function MecheTable({
         // Au doigt : toucher la table ou un joueur ne ferme pas le clavier (et l'ouvre s'il était fermé). Le champ
         // reprend la main dans le geste même, sans quoi l'iPhone n'ouvrirait pas le clavier.
         const el = e.target as HTMLElement;
-        if (!canType || el.closest(INTERACTIVE)) return;
+        if (!canType || el.closest(INTERACTIVE) || el.closest(".modal-backdrop")) return;
         e.preventDefault();
         if (el.closest(".meche-table")) tapTable();
         else input.current?.focus({ preventScroll: true });
@@ -586,6 +591,7 @@ export function MecheTable({
           </span>
         </div>
         <div className="table-top-actions">
+          <MecheRulesButton room={room} />
           <SoundButton />
           <button className="btn btn-ghost btn-icon chat-toggle" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" />

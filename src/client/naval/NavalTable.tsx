@@ -17,7 +17,7 @@ import { usePrefs } from "../stores/prefs.ts";
 import { Board } from "./Board.tsx";
 import { useNavalFx } from "./fx.ts";
 import { NavalGameOver } from "./NavalGameOver.tsx";
-import { TEAM_NAMES } from "./NavalLobby.tsx";
+import { NavalRulesButton, TEAM_NAMES } from "./NavalLobby.tsx";
 import { PlacementBoard } from "./Placement.tsx";
 import { useTourBridge } from "../tour/bridge.ts";
 import { useBoxSize, useViewport } from "../lib/viewport.ts";
@@ -104,6 +104,8 @@ export function NavalTable({ room, send, emotes, serverOffset, unread, onOpenCha
   const [menuOpen, setMenuOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
   const [resultsHidden, setResultsHidden] = useState(false);
+  // Les règles restent ouvertes quand l'en-tête change de place (placement puis combat, téléphone tourné)
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   useEffect(() => preloadSounds(NAVAL_SOUNDS), []);
   useEffect(() => {
@@ -136,6 +138,7 @@ export function NavalTable({ room, send, emotes, serverOffset, unread, onOpenCha
         </div>
       )}
       <div className="table-top-actions">
+        <NavalRulesButton room={room} open={rulesOpen} onOpenChange={setRulesOpen} />
         <SoundButton />
         <button className="btn btn-ghost btn-icon chat-toggle" onClick={onOpenChat} aria-label="Discussion">
           <Icon name="chat" />

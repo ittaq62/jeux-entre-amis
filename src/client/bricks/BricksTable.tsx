@@ -16,7 +16,7 @@ import { useControls } from "./controls.ts";
 import { KeysModal } from "./KeysModal.tsx";
 import { MiniBoard, miniEffects } from "./MiniBoard.tsx";
 import { OwnBoard, type OwnBoardHandle } from "./OwnBoard.tsx";
-import { BRICK_TEAMS } from "./BricksLobby.tsx";
+import { BRICK_TEAMS, BricksRulesButton } from "./BricksLobby.tsx";
 import { setBrickSymbols, SHOWN_ROWS } from "./draw.ts";
 import { useBoards, type BricksListeners } from "./useBricksRoom.ts";
 import { useTourBridge } from "../tour/bridge.ts";
@@ -208,6 +208,7 @@ export function BricksTable({
         </div>
         <RoundHud room={room} serverOffset={serverOffset} meId={meId} />
         <div className="table-top-actions">
+          <BricksRulesButton room={room} />
           <SoundButton>
             <SoundToggle label="Musique de Briques" checked={music} onChange={(v) => useControls.getState().set({ music: v })} />
           </SoundButton>

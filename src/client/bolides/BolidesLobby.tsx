@@ -7,7 +7,8 @@ import { DEFAULT_SETTINGS, LAP_CHOICES, type BolidesSettings } from "../../share
 import { mirrorOf, TRACKS } from "../../shared/games/bolides/track.ts";
 import { BOLIDES_MAX_PLAYERS, type BolidesClientMessage, type BolidesRoomView } from "../../shared/protocol.ts";
 import { applyDrawnRules } from "../../shared/randomRules.ts";
-import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { Check, Options } from "../components/ui.tsx";
 import { TableLobby, TableSize } from "../game/TableLobby.tsx";
 import { Garage } from "./Garage.tsx";
@@ -58,21 +59,7 @@ export function BolidesLobby({ room, send, ...rest }: Props) {
     else send(msg);
   };
 
-  const summary =
-    mode === "championnat"
-      ? `Championnat · ${cup.name} · ${cup.tracks.length} courses`
-      : mode === "chrono"
-        ? `Contre-la-montre · ${shown ? TRACKS[shown].name : "choisis un circuit"}${s.mirror ? " en miroir" : ""} · 3 tours`
-        : [
-            shown ? TRACKS[shown].name : "circuit au hasard",
-            `${s.laps} tour${s.laps > 1 ? "s" : ""}`,
-            s.speed === "balade" ? "vitesse balade" : s.speed === "bolide" ? "vitesse bolide" : "vitesse normale",
-            s.cup && !room.tour ? "Grand Prix" : null,
-            s.items ? null : "sans objets",
-            s.mirror ? "en miroir" : null,
-          ]
-            .filter(Boolean)
-            .join(" · ");
+  const summary = bolidesSummary(room);
 
   // En solo, seul à la table, sans bots à ajouter ; le contre-la-montre veut un circuit, le championnat une coupe ouverte
   const solo = mode !== "course";
@@ -287,6 +274,38 @@ export function BolidesLobby({ room, send, ...rest }: Props) {
         />
       )}
     </>
+  );
+}
+
+/** Les règles de la table en une ligne : à côté du départ au salon, et en tête des règles pendant la course */
+export function bolidesSummary(room: BolidesRoomView): string {
+  const s = applyDrawnRules("bolides", { ...DEFAULT_SETTINGS, ...room.settings.bolides }, DEFAULT_SETTINGS, tableDraw(room));
+  const shown = s.track === "hasard" ? null : s.track;
+  // En tournée, toujours la course libre
+  const mode = room.tour ? "course" : s.mode;
+  const cup = CUPS[s.campaign];
+  return mode === "championnat"
+    ? `Championnat · ${cup.name} · ${cup.tracks.length} courses`
+    : mode === "chrono"
+      ? `Contre-la-montre · ${shown ? TRACKS[shown].name : "choisis un circuit"}${s.mirror ? " en miroir" : ""} · 3 tours`
+      : [
+          shown ? TRACKS[shown].name : "circuit au hasard",
+          `${s.laps} tour${s.laps > 1 ? "s" : ""}`,
+          s.speed === "balade" ? "vitesse balade" : s.speed === "bolide" ? "vitesse bolide" : "vitesse normale",
+          s.cup && !room.tour ? "Grand Prix" : null,
+          s.items ? null : "sans objets",
+          s.mirror ? "en miroir" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+}
+
+/** « Règles » pendant la course : les mêmes qu'au salon, celles tirées au sort comprises */
+export function BolidesRulesButton({ room }: { room: BolidesRoomView }) {
+  return (
+    <RulesButton summary={bolidesSummary(room)} drawn={<DrawnRulesNote room={room} />}>
+      <BolidesHelp />
+    </RulesButton>
   );
 }
 

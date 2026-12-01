@@ -15,9 +15,10 @@ import { bombInfo } from "../../shared/games/meche/bombs.ts";
 import { tableTeamName } from "../../shared/games/teams.ts";
 import { MECHE_MAX_PLAYERS, type MecheClientMessage, type MecheRoomView } from "../../shared/protocol.ts";
 import { applyDrawnRules } from "../../shared/randomRules.ts";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { Check, Options } from "../components/ui.tsx";
 import { CrewCountField, crewProblem, CrewsPanel } from "../game/Crews.tsx";
-import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
 import { TableLobby, TableSize } from "../game/TableLobby.tsx";
 import { BombPicker } from "./bombs/BombPicker.tsx";
 
@@ -96,14 +97,7 @@ export function MecheLobby({ room, send, ...rest }: Props) {
   const mode = MODES.find((m) => m.value === s.mode) ?? MODES[0]!;
   const update = (patch: Partial<MecheSettings>) => send({ t: "settings", settings: patch });
 
-  const summary = [
-    mode.short,
-    `${s.lives} allumette${s.lives > 1 ? "s" : ""}`,
-    `rythme ${PACE_NAMES[s.pace]}`,
-    count ? `${count} équipes` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = mecheSummary(room);
 
   return (
     <TableLobby
@@ -158,7 +152,7 @@ export function MecheLobby({ room, send, ...rest }: Props) {
               max={MECHE_MAX_PLAYERS}
               disabled={!isHost}
               onChange={(teamCount) => update({ teamCount })}
-              win="La mèche passe d'une équipe à l'autre ; la dernière équipe qui a encore des allumettes gagne, ensemble."
+              win={MECHE_TEAM_TEXT}
             />
           )}
         </>
@@ -262,6 +256,40 @@ export function MecheLobby({ room, send, ...rest }: Props) {
       look={room.you.seatId ? <BombPicker /> : undefined}
       help={<MecheHelp passes={s.passes} />}
     />
+  );
+}
+
+const MECHE_TEAM_TEXT = "La mèche passe d'une équipe à l'autre ; la dernière équipe qui a encore des allumettes gagne, ensemble.";
+
+/** Le mode de la mèche : celui de la partie en cours (le hasard est tiré au départ), sinon celui choisi au salon */
+function mecheMode(room: MecheRoomView) {
+  const s = applyDrawnRules("meche", { ...DEFAULT_SETTINGS, ...room.settings.meche }, DEFAULT_SETTINGS, tableDraw(room));
+  const value = room.status === "playing" && room.meche?.settings.mode ? room.meche.settings.mode : s.mode;
+  return { s, mode: MODES.find((m) => m.value === value) ?? MODES[0]! };
+}
+
+/** Les règles de la table en une ligne : à côté du départ au salon, et en tête des règles pendant la partie */
+export function mecheSummary(room: MecheRoomView): string {
+  const { s, mode } = mecheMode(room);
+  const count = room.tour ? 0 : (s.teamCount ?? 0);
+  return [mode.short, `${s.lives} allumette${s.lives > 1 ? "s" : ""}`, `rythme ${PACE_NAMES[s.pace]}`, count ? `${count} équipes` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** « Règles » pendant la partie : les mêmes qu'au salon, celles tirées au sort et les équipes de la table comprises */
+export function MecheRulesButton({ room }: { room: MecheRoomView }) {
+  const { s, mode } = mecheMode(room);
+  const teamed = room.seats.some((x) => x.team !== undefined);
+  return (
+    <RulesButton summary={mecheSummary(room)} drawn={<DrawnRulesNote room={room} />} teams={teamed ? MECHE_TEAM_TEXT : null}>
+      <div className="lobby-help">
+        <p>
+          <strong>{mode.label} :</strong> {mode.rule}
+        </p>
+      </div>
+      <MecheHelp passes={s.passes} />
+    </RulesButton>
   );
 }
 

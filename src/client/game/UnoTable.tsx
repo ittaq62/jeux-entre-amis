@@ -28,6 +28,7 @@ import { useViewport } from "../lib/viewport.ts";
 import { tableTeamName } from "../../shared/games/teams.ts";
 import { crewColor } from "./Crews.tsx";
 import { DrawnRulesNote, drawnName } from "./RandomRules.tsx";
+import { UnoRulesButton } from "./RoomLobby.tsx";
 import { MenuSound, SoundButton } from "../components/SoundSettings.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
 import { useSeatMemory } from "./seatMemory.ts";
@@ -256,6 +257,8 @@ export function UnoTable({ room, send, emotes, serverOffset, unread, onOpenChat,
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Une fenêtre ouverte (les règles, un signalement) : la touche est pour elle, pas pour la partie
+      if (document.querySelector(".modal-backdrop")) return;
       if (e.key === "u" || e.key === "U") {
         if (canUno) act({ type: "uno" });
       } else if ((e.key === "d" || e.key === "D" || e.key === " ") && canDraw) {
@@ -407,6 +410,7 @@ export function UnoTable({ room, send, emotes, serverOffset, unread, onOpenChat,
             />
           )}
           <div className="table-top-actions">
+            <UnoRulesButton room={room} />
             <SoundButton />
             <button className="btn btn-ghost btn-icon chat-toggle" onClick={onOpenChat} aria-label="Discussion">
               <Icon name="chat" />

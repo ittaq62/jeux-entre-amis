@@ -26,6 +26,7 @@ import { KART_COLORS } from "./scene/kart.ts";
 import { screenLayers } from "./screenFx.ts";
 import type { RaceListeners } from "./useBolidesRoom.ts";
 import { DrawnRulesNote } from "../game/RandomRules.tsx";
+import { BolidesRulesButton } from "./BolidesLobby.tsx";
 
 interface Props {
   room: BolidesRoomView;
@@ -337,6 +338,7 @@ export function BolidesRace({ room, send, listeners, serverOffset, unread, onOpe
           <Icon name="menu" />
         </button>
         <div className="bolides-top-actions">
+          <BolidesRulesButton room={room} />
           {/* Le son commun (général, effets, musique et ambiance), et ce qui est propre à la course */}
           <SoundButton>
             <BolidesSoundToggles />

@@ -11,7 +11,8 @@ import {
 } from "../../shared/games/naval/engine.ts";
 import { NAVAL_MAX_PLAYERS, type NavalClientMessage, type NavalRoomView } from "../../shared/protocol.ts";
 import { applyDrawnRules } from "../../shared/randomRules.ts";
-import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { Check, Options } from "../components/ui.tsx";
 import { usePrefs } from "../stores/prefs.ts";
 import { SkinPicker } from "./SkinPicker.tsx";
@@ -106,15 +107,7 @@ export function NavalLobby({ room, send, ...rest }: Props) {
     </div>
   );
 
-  const timeLabel = s.turnSeconds ? `${s.turnSeconds < 60 ? `${s.turnSeconds} s` : "1 min"} pour tirer` : "sans limite de temps";
-  const parts = [
-    `Grille ${s.grid}×${s.grid}`,
-    SHOT_SUMMARY[s.shots],
-    teamsReady ? "2 contre 2" : null,
-    s.arsenal ? "Arsenal" : null,
-  ].filter(Boolean);
-  // Le temps pour tirer ferme la ligne quand il reste de la place
-  const summary = (parts.length < 4 ? [...parts, timeLabel] : parts).join(" · ");
+  const summary = navalSummary(room);
 
   return (
     <TableLobby
@@ -255,6 +248,50 @@ export function NavalLobby({ room, send, ...rest }: Props) {
       }
       help={<NavalHelp s={s} fleet={fleet} alone={alone} teams={teamsReady} />}
     />
+  );
+}
+
+/** Les règles de la table en une ligne : à côté du départ au salon, et en tête des règles pendant la partie */
+export function navalSummary(room: NavalRoomView): string {
+  const s = applyDrawnRules("naval", room.settings.naval, DEFAULT_SETTINGS, tableDraw(room));
+  const teamsReady = s.teams && room.settings.maxPlayers === 4;
+  const timeLabel = s.turnSeconds ? `${s.turnSeconds < 60 ? `${s.turnSeconds} s` : "1 min"} pour tirer` : "sans limite de temps";
+  const parts = [
+    `Grille ${s.grid}×${s.grid}`,
+    SHOT_SUMMARY[s.shots],
+    teamsReady ? "2 contre 2" : null,
+    s.arsenal ? "Arsenal" : null,
+  ].filter(Boolean);
+  // Le temps pour tirer ferme la ligne quand il reste de la place
+  return (parts.length < 4 ? [...parts, timeLabel] : parts).join(" · ");
+}
+
+/** « Règles » pendant la partie : les mêmes qu'au salon, celles tirées au sort et les équipes de la table comprises */
+export function NavalRulesButton({
+  room,
+  open,
+  onOpenChange,
+}: {
+  room: NavalRoomView;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const s = applyDrawnRules("naval", room.settings.naval, DEFAULT_SETTINGS, tableDraw(room));
+  const fleet = FLEETS[s.grid].map((k) => `${SHIP_NAME[k]} (${SHIP_LENGTH[k]})`).join(", ");
+  // La partie dit son mode ; au salon, ce sont les places de la table
+  const mode = room.naval?.mode;
+  const teams = mode ? mode === "teams" : s.teams && room.settings.maxPlayers === 4;
+  const alone = mode ? mode === "duel" : room.settings.maxPlayers === 2;
+  return (
+    <RulesButton
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={navalSummary(room)}
+      drawn={<DrawnRulesNote room={room} />}
+      teams={teams ? `${TEAM_NAMES[0]} contre ${TEAM_NAMES[1]} : on partage ses victoires.` : null}
+    >
+      <NavalHelp s={s} fleet={fleet} alone={alone} teams={teams} />
+    </RulesButton>
   );
 }
 

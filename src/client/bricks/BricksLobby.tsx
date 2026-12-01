@@ -2,8 +2,9 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, type BotLevel, type BricksSettings, type BricksWin } from "../../shared/games/bricks/engine.ts";
 import { BRICKS_MAX_PLAYERS, type BricksClientMessage, type BricksRoomView } from "../../shared/protocol.ts";
 import { applyDrawnRules } from "../../shared/randomRules.ts";
-import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { Check, Options } from "../components/ui.tsx";
 import { TableLobby, TableSize } from "../game/TableLobby.tsx";
 import { crewsOf, TeamsPanel } from "../game/TeamsPanel.tsx";
@@ -105,8 +106,43 @@ function AttackMemo() {
   );
 }
 
+/** Les règles de la table en une ligne : à côté du départ au salon, et en tête des règles pendant la partie */
+export function bricksSummary(room: BricksRoomView): string {
+  const s = applyDrawnRules("bricks", room.settings.bricks, DEFAULT_SETTINGS, tableDraw(room));
+  const teamsReady = !s.sprint && s.teams && room.settings.maxPlayers === 4;
+  const holdLabel = s.hold ? "avec réserve" : "sans réserve";
+  return (
+    s.sprint
+      ? ["Solo 40 lignes", holdLabel, s.previews > 1 ? `${s.previews} pièces suivantes` : "1 pièce suivante"]
+      : [
+          s.win === "ko" ? `Aux K.O. en ${s.minutes} min` : "Dernier debout",
+          s.series === 1 ? "1 manche" : `${s.series} manches gagnantes`,
+          teamsReady ? "2 contre 2" : null,
+          holdLabel,
+        ]
+  )
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** « Règles » pendant la partie : les mêmes qu'au salon, celles tirées au sort et les équipes de la table comprises */
+export function BricksRulesButton({ room }: { room: BricksRoomView }) {
+  const s = applyDrawnRules("bricks", room.settings.bricks, DEFAULT_SETTINGS, tableDraw(room));
+  const teams = room.bricks ? room.bricks.mode === "teams" : !s.sprint && s.teams && room.settings.maxPlayers === 4;
+  return (
+    <RulesButton
+      summary={bricksSummary(room)}
+      drawn={<DrawnRulesNote room={room} />}
+      teams={teams ? `${BRICK_TEAMS[0]} contre ${BRICK_TEAMS[1]} : on partage ses victoires.` : null}
+    >
+      {/* Les touches se règlent depuis le menu de la table, pas d'une fenêtre dans la fenêtre */}
+      <BricksHelp s={s} keysButton={false} />
+    </RulesButton>
+  );
+}
+
 /** Comment jouer à Briques : le but de la partie choisie, les touches de cet appareil (réglables) et les attaques */
-function BricksHelp({ s }: { s: BricksSettings }) {
+function BricksHelp({ s, keysButton = true }: { s: BricksSettings; keysButton?: boolean }) {
   const keys = useControls((c) => c.keys);
   const label = useKeyLabel();
   const [keysOpen, setKeysOpen] = useState(false);
@@ -151,12 +187,16 @@ function BricksHelp({ s }: { s: BricksSettings }) {
         descendre et balaie vers le bas pour la lâcher{s.hold ? ", vers le haut pour la réserve" : ""}. Sur téléphone, des boutons à l'écran
         font aussi tout ça.
       </p>
-      <div>
-        <button type="button" className="btn btn-sm" onClick={() => setKeysOpen(true)}>
-          <Icon name="settings" size={16} /> Touches et réglages
-        </button>
-      </div>
-      <KeysModal open={keysOpen} onClose={() => setKeysOpen(false)} />
+      {keysButton && (
+        <>
+          <div>
+            <button type="button" className="btn btn-sm" onClick={() => setKeysOpen(true)}>
+              <Icon name="settings" size={16} /> Touches et réglages
+            </button>
+          </div>
+          <KeysModal open={keysOpen} onClose={() => setKeysOpen(false)} />
+        </>
+      )}
 
       {!s.sprint && <AttackMemo />}
     </div>
@@ -224,19 +264,7 @@ export function BricksLobby({ room, send, ...rest }: Props) {
     </div>
   );
 
-  const holdLabel = s.hold ? "avec réserve" : "sans réserve";
-  const summary = (
-    s.sprint
-      ? ["Solo 40 lignes", holdLabel, s.previews > 1 ? `${s.previews} pièces suivantes` : "1 pièce suivante"]
-      : [
-          s.win === "ko" ? `Aux K.O. en ${s.minutes} min` : "Dernier debout",
-          s.series === 1 ? "1 manche" : `${s.series} manches gagnantes`,
-          teamsReady ? "2 contre 2" : null,
-          holdLabel,
-        ]
-  )
-    .filter(Boolean)
-    .join(" · ");
+  const summary = bricksSummary(room);
 
   return (
     <TableLobby
