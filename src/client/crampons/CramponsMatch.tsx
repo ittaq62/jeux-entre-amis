@@ -420,7 +420,9 @@ export function CramponsMatch({
   settingsRef.current = settings;
   // L'aide s'ouvre d'elle-même au tout premier match, pas sur un match fini (elle cacherait le tableau de fin)
   const [help, setHelp] = useState(() => seatId !== null && room.status === "playing" && !localStorage.getItem(HOWTO_KEY));
-  pausedRef.current = panel || help;
+  // La fenêtre des règles (le bouton commun) ; le match continue, mais on ne joue plus derrière elle
+  const [rules, setRules] = useState(false);
+  pausedRef.current = panel || help || rules;
   const closeHelp = () => {
     localStorage.setItem(HOWTO_KEY, "1");
     setHelp(false);
@@ -634,10 +636,10 @@ export function CramponsMatch({
     voice.current?.setEnabled(settings.commentary);
   }, [settings]);
 
-  // Pendant les réglages et l'aide, les touches ne font plus jouer
+  // Pendant les réglages, l'aide et les règles, les touches, la souris et la manette ne font plus jouer
   useEffect(() => {
-    runtime.current?.setPaused(panel || help);
-  }, [panel, help]);
+    runtime.current?.setPaused(panel || help || rules);
+  }, [panel, help, rules]);
 
   const score = shown.score;
   const restart = view.restart;
@@ -759,6 +761,18 @@ export function CramponsMatch({
         >
           <Icon name="eye" size={18} />
         </button>
+        {/* Les règles, même en plein match (le bouton commun à tous les jeux, juste avant le son) : la partie continue
+            pendant qu'on les lit, mais les touches, la souris et la manette ne font plus jouer derrière la fenêtre */}
+        <RulesButton
+          className="cr-mini"
+          summary={cramponsSummary(room.settings.crampons, view.teams[0].short, view.teams[1].short)}
+          drawn={<DrawnRulesNote room={room} />}
+          open={rules}
+          onOpenChange={setRules}
+        >
+          <MatchRules cfg={room.settings.crampons} />
+          <CramponsHelp draw={room.settings.crampons.draw} />
+        </RulesButton>
         <SoundButton className="cr-mini">
           <SoundToggle
             label="Le commentateur raconte le match"
@@ -773,15 +787,6 @@ export function CramponsMatch({
         <button className="cr-mini" onClick={() => setPanel(true)} aria-label="Réglages" title="Réglages">
           <Icon name="settings" size={18} />
         </button>
-        {/* Les règles, même en plein match (le bouton commun à tous les jeux) : la partie continue pendant qu'on les lit */}
-        <RulesButton
-          className="cr-mini"
-          summary={cramponsSummary(room.settings.crampons, view.teams[0].short, view.teams[1].short)}
-          drawn={<DrawnRulesNote room={room} />}
-        >
-          <MatchRules cfg={room.settings.crampons} />
-          <CramponsHelp draw={room.settings.crampons.draw} />
-        </RulesButton>
         <ReportButton
           look="icon"
           className="cr-mini"
