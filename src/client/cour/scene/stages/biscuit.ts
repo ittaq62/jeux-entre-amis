@@ -266,16 +266,29 @@ export class BiscuitStage implements Stage {
     this.myTex.anisotropy = 8;
     // L'aiguille
     this.needle = new THREE.Group();
-    const steel = keep(new THREE.MeshStandardMaterial({ color: "#d8dde2", metalness: 0.95, roughness: 0.2 }));
-    const shaft = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.0016, 0.0002, 0.09, 8)), steel);
-    shaft.position.y = 0.045;
-    const head = new THREE.Mesh(
-      keep(new THREE.SphereGeometry(0.004, 10, 8)),
-      keep(new THREE.MeshStandardMaterial({ color: "#d9344d", roughness: 0.3 })),
+    // Elle ne doit jamais cacher le trait : à moitié transparente, très penchée vers le bas de l'écran (on la voit de
+    // dessus), et un petit point blanc net exactement là où elle creuse
+    const steel = keep(
+      new THREE.MeshStandardMaterial({ color: "#d8dde2", metalness: 0.9, roughness: 0.2, transparent: true, opacity: 0.55 }),
     );
-    head.position.y = 0.09;
-    this.needle.add(shaft, head);
-    this.needle.rotation.z = 0.35;
+    const shaft = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.0011, 0.0002, 0.07, 8)), steel);
+    shaft.position.y = 0.035;
+    const head = new THREE.Mesh(
+      keep(new THREE.SphereGeometry(0.0032, 10, 8)),
+      keep(new THREE.MeshStandardMaterial({ color: "#d9344d", roughness: 0.3, transparent: true, opacity: 0.7 })),
+    );
+    head.position.y = 0.07;
+    const tilt = new THREE.Group();
+    tilt.add(shaft, head);
+    tilt.rotation.x = 1.15;
+    const dot = new THREE.Mesh(
+      keep(new THREE.RingGeometry(0.0012, 0.0024, 20)),
+      keep(new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.95, depthTest: false })),
+    );
+    dot.rotation.x = -Math.PI / 2;
+    dot.position.y = 0.0015;
+    dot.renderOrder = 5;
+    this.needle.add(tilt, dot);
     this.needle.visible = false;
     this.root.add(this.needle);
     this.pieGeo = keep(new THREE.CylinderGeometry(0.16, 0.13, 0.07, 18));
@@ -359,6 +372,8 @@ export class BiscuitStage implements Stage {
       }
       const act = v.stage === "jeu" ? (st === 0 ? "carve" : st === 1 ? "celebrate" : "sad") : "sit";
       const standing = act === "celebrate" || act === "sad";
+      // Pendant mon gros plan, mon candidat s'efface : son bras et sa tête passaient au-dessus du biscuit
+      if (i === this.myIdx && v.stage === "jeu" && st === 0) return;
       out.set(id, { x: seat.x, z: seat.z + (standing ? Math.cos(seat.face) * -0.35 : 0), face: seat.face, act, stiff: 6 });
       if (st === 2 && !this.hasPie.has(id)) {
         this.hasPie.add(id);
@@ -424,6 +439,8 @@ export class BiscuitStage implements Stage {
       const w = new THREE.Vector3(pt[0], 0.002, -pt[1]).applyMatrix4(this.myTop.matrixWorld);
       this.needle.visible = true;
       this.needle.position.copy(w).sub(this.root.position);
+      // Penchée vers moi (le bas de l'écran), de quelque côté de la table que je sois
+      this.needle.rotation.y = Math.PI - this.worldOfSeat(this.myIdx).face;
     }
     if (!this.drawing || !pt) return;
     const sample: [number, number, number] = [Math.round(pt[0] * 1000) / 1000, Math.round(pt[1] * 1000) / 1000, Math.round(p.t)];
@@ -483,8 +500,12 @@ export class BiscuitStage implements Stage {
     if (v && this.myIdx >= 0 && v.stage === "jeu" && v.st[this.myIdx] === 0) {
       const s = this.worldOfSeat(this.myIdx);
       const back = Math.cos(s.face) * -1;
-      // Au-dessus de mon biscuit, presque à la verticale, le haut de la forme en haut de l'écran
-      return shot(s.bx, TABLE_Y + 0.36, s.bz + back * 0.1, s.bx, TABLE_Y, s.bz - back * 0.005, 38, { ease: 2.5 });
+      // Au-dessus de mon biscuit, presque à la verticale, le haut de la forme en haut de l'écran ; à une hauteur où il
+      // tient en entier dans l'écran (debout, c'est la largeur qui compte : avant, ses côtés sortaient de l'image)
+      const aspect = this.ctx.world.camera.aspect || 1;
+      const fov = 38;
+      const h = (BISCUIT_R * 1.1) / (0.8 * Math.tan(((fov / 2) * Math.PI) / 180) * Math.min(1, aspect));
+      return shot(s.bx, TABLE_Y + 0.02 + h, s.bz + back * h * 0.14, s.bx, TABLE_Y, s.bz - back * 0.005, fov, { ease: 2.5 });
     }
     if (v && this.myIdx >= 0) {
       const s = this.worldOfSeat(this.myIdx);

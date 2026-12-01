@@ -674,6 +674,16 @@
   pointer-events: none;
 }
 
+/* Sur un écran large, les jauges du Sablé passent sur le côté : en bas, elles mordaient sur le biscuit */
+@media (min-aspect-ratio: 5/4) {
+  .cg-carve {
+    left: calc(18px + var(--safe-left, 0px));
+    bottom: 50%;
+    transform: translateY(50%);
+    width: min(250px, 24vw);
+  }
+}
+
 .cg-meter {
   position: relative;
   height: 22px;

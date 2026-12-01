@@ -186,7 +186,7 @@ export function chapterScore(s: EpState, id: string): number {
         : 0;
     case "biscuit":
       if (s.st[i] !== SAFE) return 0;
-      return Math.round(40 + 32 * lin(s.crack[i]!, 0.5, 0.12) + 18 * lin(s.fin[i]!, 50, 25) + 10 * lin(s.crack[i]!, 0.12, 0));
+      return Math.round(40 + 32 * lin(s.crack[i]!, 0.5, 0.12) + 18 * lin(s.fin[i]!, 40, 20) + 10 * lin(s.crack[i]!, 0.12, 0));
     case "corde": {
       if (s.st[i] !== SAFE) return 0;
       const avg = s.qn[i]! > 0 ? s.qs[i]! / s.qn[i]! : 0;

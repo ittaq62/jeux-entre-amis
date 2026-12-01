@@ -9,17 +9,20 @@ import { random, shuffle } from "../../../rng.ts";
 import { between, byLevel, clamp, OUT, PLAYING, pressure, r3, SAFE, type EpCtx } from "./common.ts";
 import { nearest, OUTLINE_N, outline, SHAPE_RISK, SHAPES, type ShapeId } from "./shapes.ts";
 
-/** L'aiguille creuse le trait à moins de cette distance (le biscuit a un rayon de 1) */
-export const CARVE_TOL = 0.045;
+/** L'aiguille creuse le trait à moins de cette distance (le biscuit a un rayon de 1) : il faut être sur le trait */
+export const CARVE_TOL = 0.032;
 /** Au-delà, elle raye le biscuit */
-const SCRATCH = 0.09;
-/** La vitesse sans risque (rayons par seconde), réduite de moitié dans les angles */
-export const SAFE_SPEED = 0.42;
+const SCRATCH = 0.062;
+/** La vitesse sans risque (rayons par seconde), bien plus basse dans les angles */
+export const SAFE_SPEED = 0.34;
+/** Dans un angle, la vitesse sans risque baisse de cette part */
+const CORNER_SLOW = 0.62;
 /** La forme est détachée quand presque tout le trait est creusé */
 const DONE_SHARE = 0.985;
 const CHOOSE_S = 9;
 const REVEAL_S = 3;
-const LIMIT_S = 62;
+// Le temps presse : de quoi finir l'étoile avec soin, pas de quoi traîner
+const LIMIT_S = 44;
 
 /** Le travail de l'aiguille sur un biscuit */
 export interface Carve {
@@ -70,11 +73,13 @@ export function carvePoints(c: Carve, points: readonly (readonly [number, number
       const { k, d } = markNear(c, o, qx, qy);
       const onBiscuit = qx * qx + qy * qy < 0.9 * 0.9;
       const corner = o.corner[k]!;
-      const limit = SAFE_SPEED * (1 - 0.5 * corner);
+      const limit = SAFE_SPEED * (1 - CORNER_SLOW * corner);
       const share = dt / steps;
-      if (speed > limit) add += (speed - limit) * 0.6 * (1 + corner) * share;
-      if (onBiscuit && d > SCRATCH) add += (0.05 + (d - SCRATCH) * 2.4) * share * (speed > 0.05 ? 1 : 0.3);
+      if (speed > limit) add += (speed - limit) * 0.75 * (1 + corner) * share;
+      if (onBiscuit && d > SCRATCH) add += (0.07 + (d - SCRATCH) * 3.2) * share * (speed > 0.05 ? 1 : 0.3);
     }
+    // Un biscuit déjà fêlé se fêle plus vite
+    add *= 1 + c.crack * 0.7;
     if (add > 0) {
       c.crack += add;
       c.pend += add;
@@ -206,7 +211,7 @@ export function biscuitTick(s: BiscuitState, ctx: EpCtx) {
       const shape = s.shapes[s.box[i]!]!;
       if (!ctx.auto(id)) s.carve[id] = newCarve(shape);
       const lv = ctx.level(id);
-      s.bot.rate[i] = Math.max(0.02, byLevel(lv, [0.032, 0.045, 0.06]) * between(ctx.rng, 0.7, 1.3));
+      s.bot.rate[i] = Math.max(0.027, byLevel(lv, [0.034, 0.047, 0.062]) * between(ctx.rng, 0.75, 1.3));
       const risk = clamp(byLevel(lv, [0.3, 0.17, 0.07]) * SHAPE_RISK[shape] * 0.7 + p * 0.75, 0, 0.92);
       s.bot.breakAt[i] = random(ctx.rng) < risk ? between(ctx.rng, 0.15, 0.97) : 0;
       s.bot.next[i] = now + between(ctx.rng, 1200, 2600);
