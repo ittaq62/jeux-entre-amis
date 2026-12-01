@@ -1,4 +1,6 @@
-/* L'illustration de La Cour des Grands sur l'accueil */
+/* L'illustration de L'ultime épreuve sur l'accueil : l'image du jeu, et par-dessus ce qui vit (la boule de peinture qui
+   vole et éclate, les yeux du Tournesol, Carillon qui tinte, les confettis). Le cycle dure 3,6 s ; tout s'arrête hors de
+   l'écran et avec « Effets réduits » (banners.css). */
 .cg-preview {
   position: absolute;
   inset: 0;
@@ -6,14 +8,151 @@
   background: linear-gradient(180deg, #4f8fd9 0%, #ffd4a3 46%, #78b94b 47%, #4f8f3a 100%);
 }
 
+/* La caméra s'approche lentement du Tournesol */
+.cg-preview-frame {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 38%;
+  animation: cg-pv-travel 14s ease-in-out infinite alternate;
+}
+
+@keyframes cg-pv-travel {
+  to {
+    scale: 1.06;
+  }
+}
+
+.cg-preview picture,
 .cg-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Centrée comme le calque SVG (xMidYMid slice) : sinon ce qui vit ne tombe plus au bon endroit */
+.cg-preview img {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.cg-pv-life {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 45%;
-  animation: cg-preview-drift 26s ease-in-out infinite alternate;
+  overflow: visible;
+}
+
+.cg-pv-life.is-tall {
+  display: none;
+}
+
+@media (min-width: 821px) {
+  .cg-pv-life.is-wide {
+    display: none;
+  }
+
+  .cg-pv-life.is-tall {
+    display: block;
+  }
+}
+
+/* La boule et sa traînée : le vol est écrit à part pour chaque cadrage (CourPreview.tsx) */
+.cg-pv-ball {
+  animation-duration: 3.6s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Les yeux s'allument quand il crache */
+.cg-pv-eye {
+  opacity: 0;
+  animation: cg-pv-eye 3.6s ease-out infinite;
+}
+
+@keyframes cg-pv-eye {
+  0% {
+    opacity: 0.95;
+  }
+  16%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* La gerbe : un rond de peinture qui s'étale, des gouttes qui partent */
+.cg-pv-ring {
+  fill: none;
+  stroke: #ff3f86;
+  opacity: 0;
+  transform: scale(0.2);
+  animation: cg-pv-ring 3.6s ease-out infinite;
+}
+
+@keyframes cg-pv-ring {
+  0%,
+  43% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  45% {
+    opacity: 0.95;
+    transform: scale(0.45);
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+.cg-pv-drop {
+  opacity: 0;
+  animation: cg-pv-drop 3.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+@keyframes cg-pv-drop {
+  0%,
+  43% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  64% {
+    opacity: 0.9;
+    transform: translate(var(--dx), var(--dy)) scale(0.8);
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 24px)) scale(0.5);
+  }
+}
+
+/* Carillon tinte : des ondes qui s'éloignent de la cloche */
+.cg-pv-ding {
+  fill: none;
+  stroke: #ffe9a0;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: cg-pv-ding 1.8s ease-out infinite;
+}
+
+@keyframes cg-pv-ding {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
 }
 
 /* La lumière dorée du soir d'été, qui respire */
@@ -48,15 +187,6 @@
   pointer-events: none;
 }
 
-@keyframes cg-preview-drift {
-  from {
-    transform: scale(1.02) translate(0, 0);
-  }
-  to {
-    transform: scale(1.08) translate(-0.8%, -1%);
-  }
-}
-
 @keyframes cg-preview-glow {
   from {
     opacity: 0.5;
@@ -75,14 +205,7 @@
   }
 }
 
-.game-stage.is-paused .cg-preview img,
-.game-stage.is-paused .cg-preview-glow,
-.game-stage.is-paused .cg-preview-confetti {
-  animation-play-state: paused;
-}
-
-.game-stage.is-still .cg-preview img,
-.game-stage.is-still .cg-preview-glow,
-.game-stage.is-still .cg-preview-confetti {
-  animation: none;
+/* Effets réduits : l'image seule, sans la boule ni les gerbes (le décor est figé par banners.css) */
+.game-stage.is-still .cg-pv-life {
+  display: none;
 }
