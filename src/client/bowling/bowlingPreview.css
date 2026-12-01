@@ -1,4 +1,9 @@
-/* L'illustration du bowling sur l'accueil */
+/* ------------------------------------------------------------------ */
+/* L'accueil : l'affiche du bowling (image du jeu) et ce qui y vit      */
+/* Les styles de base sont l'image fixe (« Effets réduits ») ; tout     */
+/* s'arrête hors de l'écran (.game-stage.is-paused).                    */
+/* ------------------------------------------------------------------ */
+
 .bw-preview {
   position: absolute;
   inset: 0;
@@ -6,77 +11,198 @@
   background: radial-gradient(ellipse at 50% 70%, #6b3b1c, #1a0f0c 70%);
 }
 
+/* La caméra s'approche lentement du joueur et du strike, puis recule */
+.bw-preview-frame {
+  position: absolute;
+  inset: 0;
+  transform-origin: 42% 62%;
+  animation: bw-pv-travel 12s ease-in-out infinite alternate;
+}
+
+@keyframes bw-pv-travel {
+  to {
+    scale: 1.06;
+  }
+}
+
+.bw-preview picture,
 .bw-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bw-preview img {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.bw-pv-life {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 55%;
-  animation: bw-preview-drift 22s ease-in-out infinite alternate;
+  overflow: hidden;
 }
 
-/* Les néons de la salle qui respirent */
-.bw-preview-glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 45% 22% at 12% 30%, rgba(255, 79, 163, 0.22), transparent 70%),
-    radial-gradient(ellipse 45% 22% at 88% 30%, rgba(55, 224, 208, 0.2), transparent 70%);
-  mix-blend-mode: screen;
-  animation: bw-preview-glow 4.5s ease-in-out infinite alternate;
-  pointer-events: none;
+/* Le joueur se trémousse : il se balance d'un pied sur l'autre et s'étire en rythme, les pieds au sol */
+.bw-pv-who {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: bw-pv-wiggle 1.1s ease-in-out infinite;
 }
 
-/* Un reflet qui glisse lentement sur le vernis de la piste */
-.bw-preview-shine {
-  position: absolute;
-  inset: -20%;
-  background: linear-gradient(100deg, transparent 40%, rgba(255, 236, 200, 0.16) 50%, transparent 60%);
-  animation: bw-preview-shine 9s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes bw-preview-drift {
-  from {
-    transform: scale(1.02) translate(0, 0);
+@keyframes bw-pv-wiggle {
+  0%,
+  100% {
+    transform: rotate(-1.6deg);
   }
-  to {
-    transform: scale(1.08) translate(0.8%, -1.2%);
+  25% {
+    transform: rotate(0deg) scale(1.01, 1.035);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+  75% {
+    transform: rotate(0deg) scale(1.01, 1.035);
   }
 }
 
-@keyframes bw-preview-glow {
-  from {
-    opacity: 0.55;
-  }
-  to {
-    opacity: 1;
-  }
+/* Le strike : l'éclat qui jaillit, la lueur, l'onde qui s'élargit, les étincelles ; une fois toutes les 2,6 s.
+   Image fixe : l'éclat posé sur les quilles, sans onde ni étincelles. */
+.bw-pv-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.9;
+  animation: bw-pv-burst 2.6s ease-out infinite;
 }
 
-@keyframes bw-preview-shine {
+@keyframes bw-pv-burst {
   0% {
-    transform: translateX(-40%);
+    opacity: 0;
+    transform: scale(0.3) rotate(-10deg);
+  }
+  8% {
+    opacity: 1;
+    transform: scale(1.18) rotate(0deg);
+  }
+  16% {
+    transform: scale(1) rotate(3deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04) rotate(8deg);
+  }
+  68%,
+  100% {
+    opacity: 0;
+    transform: scale(0.85) rotate(12deg);
+  }
+}
+
+.bw-pv-star-out {
+  fill: #ffd34d;
+  stroke: #ff8a2a;
+  stroke-linejoin: round;
+}
+
+.bw-pv-star-in {
+  fill: #fffbea;
+}
+
+.bw-pv-glow {
+  opacity: 0.6;
+  mix-blend-mode: screen;
+  animation: bw-pv-glow 2.6s ease-out infinite;
+}
+
+@keyframes bw-pv-glow {
+  0% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
   }
   60%,
   100% {
-    transform: translateX(40%);
+    opacity: 0.15;
   }
 }
 
-.game-stage.is-paused .bw-preview img,
-.game-stage.is-paused .bw-preview-glow,
-.game-stage.is-paused .bw-preview-shine {
+.bw-pv-wave {
+  fill: none;
+  stroke: #fffaf0;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bw-pv-wave 2.6s ease-out infinite;
+}
+
+@keyframes bw-pv-wave {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.5);
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+.bw-pv-spark {
+  stroke: #fff2b8;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: bw-pv-spark 2.6s ease-out infinite;
+}
+
+@keyframes bw-pv-spark {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  35%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+
+/* Les confettis tombent en se balançant et en tournant ; image fixe : aucun */
+.bw-pv-confetto {
+  opacity: 0;
+  animation-name: bw-pv-confetto;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes bw-pv-confetto {
+  0% {
+    opacity: 0.95;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(var(--sway), calc(var(--fall) * 0.25)) rotate(160deg);
+  }
+  50% {
+    transform: translate(0, calc(var(--fall) * 0.5)) rotate(330deg);
+  }
+  75% {
+    transform: translate(calc(var(--sway) * -1), calc(var(--fall) * 0.75)) rotate(500deg);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translate(0, var(--fall)) rotate(680deg);
+  }
+}
+
+.game-stage.is-paused .bw-preview-frame,
+.game-stage.is-paused .bw-pv-life * {
   animation-play-state: paused;
 }
 
-.game-stage.is-still .bw-preview img,
-.game-stage.is-still .bw-preview-glow,
-.game-stage.is-still .bw-preview-shine {
+.game-stage.is-still .bw-preview-frame,
+.game-stage.is-still .bw-pv-life * {
   animation: none;
-}
-
-.game-stage.is-still .bw-preview-shine {
-  opacity: 0;
 }

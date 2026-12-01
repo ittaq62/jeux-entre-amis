@@ -778,6 +778,15 @@
     display: none;
   }
 
+  /* Cinq boutons en haut à droite (scores, règles, son, discussion, menu) : on les serre pour laisser lire la frame */
+  .bw-top-right {
+    gap: 4px;
+  }
+
+  .bw-icon-btn {
+    padding: 0 8px;
+  }
+
   /* Le cartouche du haut se serre : le gros numéro répète la frame, on le laisse aux grands écrans */
   .bw-frame-card {
     min-width: 0;
