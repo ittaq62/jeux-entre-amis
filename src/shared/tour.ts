@@ -87,8 +87,29 @@ export function tourPoints(rank: number): number {
 export type TourEnd =
   { kind: "games"; count: number } | { kind: "score"; target: number } | { kind: "time"; minutes: number } | { kind: "endless" };
 
-/** Les choix proposés à l'hôte pour chaque façon de finir */
-export const END_CHOICES = { games: [3, 5, 7, 10], score: [30, 50, 100], time: [30, 60, 90] } as const;
+/** Les choix proposés à l'hôte pour finir au score ou au bout d'un temps */
+export const END_CHOICES = { score: [30, 50, 100], time: [30, 60, 90] } as const;
+
+/**
+ * Finir après un nombre de jeux : l'hôte le règle de un en un, de 2 jusqu'à une très longue soirée. Au moins deux fois le
+ * nombre de jeux du site (un jeu peut revenir quand il n'est pas réglé « une seule fois »), et jamais moins de 30 : la
+ * borne suit le catalogue quand il grandit. Avec « chaque jeu une seule fois », la tournée s'arrête de toute façon quand
+ * les jeux cochés sont tous passés.
+ */
+export const END_GAMES_MIN = 2;
+export const END_GAMES_MAX = Math.max(30, TOUR_GAMES.length * 2);
+
+/**
+ * Les familles de jeux, pour choisir le programme d'une tournée sans faire défiler une longue liste : on coche une
+ * famille d'un coup, et chacune tient sur quelques lignes. Un nouveau jeu de tournée entre dans une famille (un test le
+ * vérifie).
+ */
+export const TOUR_GAME_GROUPS: { id: string; label: string; games: GameId[] }[] = [
+  { id: "calme", label: "Cartes, plateau et mots", games: ["uno", "capitale", "naval", "meche"] },
+  { id: "adresse", label: "Adresse", games: ["bricks", "minigolf", "bowling", "billard"] },
+  { id: "action", label: "Action", games: ["bolides", "crampons", "culbute", "escarmouche"] },
+  { id: "bande", label: "En bande", games: ["cour", "toque"] },
+];
 
 /** Niveau des bots de la tournée, traduit pour chaque jeu */
 export type TourBotLevel = "easy" | "normal" | "hard";
@@ -309,12 +330,14 @@ export function endLabel(end: TourEnd): string {
   }
 }
 
-/** Le réglage de fin, nettoyé : seulement les valeurs proposées */
+/** Le réglage de fin, nettoyé : seulement les valeurs proposées (un nombre de jeux entier, entre les deux bornes) */
 export function sanitizeEnd(raw: unknown): TourEnd | null {
   const o = (raw ?? {}) as Record<string, unknown>;
   switch (o.kind) {
     case "games":
-      return (END_CHOICES.games as readonly number[]).includes(o.count as number) ? { kind: "games", count: o.count as number } : null;
+      return Number.isInteger(o.count) && (o.count as number) >= END_GAMES_MIN && (o.count as number) <= END_GAMES_MAX
+        ? { kind: "games", count: o.count as number }
+        : null;
     case "score":
       return (END_CHOICES.score as readonly number[]).includes(o.target as number) ? { kind: "score", target: o.target as number } : null;
     case "time":
@@ -994,15 +1017,20 @@ const ESCARMOUCHE_VARIANTS: Format<EscarmoucheSettings>[] = [
 ];
 
 const CULBUTE_VARIANTS: Format<CulbuteConfig>[] = [
-  // En tournée, une table de Culbute enchaîne trois combats (voir games/culbute/series.ts) ; à une table, un seul
-  { id: "classique", name: "Aux vies", blurb: "Trois combats d'affilée, trois vies chacun à chaque combat.", settings: {}, weight: 2 },
+  // En tournée, une table de Culbute joue un seul combat (trois en mort subite, voir seriesRounds dans games/culbute/series.ts)
+  { id: "classique", name: "Aux vies", blurb: "Un combat, trois vies chacun : le dernier encore en jeu gagne.", settings: {}, weight: 2 },
   {
     id: "temps",
     name: "Au temps",
     blurb: "Trois minutes : un point par adversaire sorti, un de moins à chaque chute.",
     settings: { mode: "temps", minutes: 3 },
   },
-  { id: "subite", name: "Mort subite", blurb: "Une seule vie, et tout le monde commence à 100 %.", settings: { mode: "subite" } },
+  {
+    id: "subite",
+    name: "Mort subite",
+    blurb: "Trois combats d'affilée : une seule vie, et tout le monde commence à 100 %.",
+    settings: { mode: "subite" },
+  },
 ];
 
 const MINIGOLF_VARIANTS: Format<MinigolfConfig>[] = [

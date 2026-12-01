@@ -13,7 +13,7 @@ vi.mock("cloudflare:workers", () => ({
 }));
 
 import { BETA_GAMES } from "../shared/protocol.ts";
-import { teamScores, type TableReport, type TourView } from "../shared/tour.ts";
+import { END_GAMES_MAX, teamScores, type TableReport, type TourView } from "../shared/tour.ts";
 import { Bench, FakeState, fakeEnv, installWorkerGlobals, user, type FakeSocket } from "./roomHarness.ts";
 import { TourRoom } from "./tourRoom.ts";
 
@@ -37,6 +37,9 @@ async function tour({ open }: { open?: string[] } = {}) {
   const stub = { init: table.init, summary: async () => table.summary, adminClose: table.adminClose, adminKick: table.adminKick };
   const ns = { idFromName: (code: string) => code, get: () => stub };
   const env = { ...fakeEnv([], open ? { open } : {}), ROOMS: ns, NAVAL: ns, MINIGOLF: ns };
+  // Chaque table a son code, comme sur le site (le banc d'essai les appelle toutes ZZZZ)
+  let tables = 0;
+  env.hub.allocateCode = async () => `T${String.fromCharCode(65 + (tables++ % 26))}ZZ`;
   const state = new FakeState();
   const room = new TourRoom(state as never, env as never);
   await state.ready;
@@ -259,6 +262,41 @@ describe("tournée : une soirée qui ne reste pas coincée", () => {
     await bench.send(host, { t: "launch" });
     await room.adminClose();
     expect(table.adminClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("la fin se règle au-delà de dix jeux, de un en un ; une valeur hors des bornes ne change rien", async () => {
+    const { bench, host, view } = await tour();
+    const ana = (await bench.arrive(user("ana"))).ws;
+    const end = (count: number) => bench.send(host, { t: "settings", settings: { end: { kind: "games", count } } });
+    await end(14);
+    expect(view().settings.end).toEqual({ kind: "games", count: 14 });
+    await end(4);
+    expect(view().settings.end).toEqual({ kind: "games", count: 4 });
+    for (const wrong of [END_GAMES_MAX + 1, 1, 6.5]) {
+      await end(wrong);
+      expect(view().settings.end).toEqual({ kind: "games", count: 4 });
+    }
+    // Seul l'hôte règle la tournée
+    await bench.send(ana, { t: "settings", settings: { end: { kind: "games", count: 20 } } });
+    expect(view().settings.end).toEqual({ kind: "games", count: 4 });
+  });
+
+  it("chaque jeu une seule fois, réglée sur plus de jeux qu'il n'y en a de cochés : elle s'arrête quand tous sont passés", async () => {
+    const { bench, host, view, finish } = await tour();
+    await bench.arrive(user("ana"));
+    await bench.send(host, { t: "settings", settings: { games: ["uno", "naval"], once: true, end: { kind: "games", count: 12 } } });
+    await bench.send(host, { t: "start" });
+    await bench.send(host, { t: "launch" });
+    await finish(["hote", "ana"]);
+    expect(view().status).toBe("intermission");
+    await bench.send(host, { t: "launch" });
+    expect(
+      view()
+        .games.map((g) => g.game)
+        .sort(),
+    ).toEqual(["naval", "uno"]);
+    await finish(["ana", "hote"]);
+    expect(view().status).toBe("finished");
   });
 
   it("un hôte ordinaire ne met pas au programme un jeu encore en bêta ; l'administrateur du site, si", async () => {

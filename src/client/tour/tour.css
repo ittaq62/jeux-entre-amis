@@ -64,6 +64,54 @@
   --w: 84px;
 }
 
+/* Beaucoup de jeux au programme : le tirage défile dans un bandeau d'une ligne, la lumière reste au centre et les
+   affiches passent dessous. Il a la même hauteur avec 9 jeux ou avec 30. */
+.tour-reel {
+  --tw: 84px;
+  --pitch: calc(var(--tw) + 12px);
+  position: relative;
+  align-self: stretch;
+  height: calc(var(--tw) * 1.34 + 26px);
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+}
+
+/* Le repère de la lumière, au-dessus du centre */
+.tour-reel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  border: 7px solid transparent;
+  border-top-color: var(--gold);
+  transform: translateX(-50%);
+}
+
+.tour-reel-slot {
+  position: absolute;
+  top: 14px;
+  left: calc(50% - var(--tw) / 2);
+  transform: translateX(calc(var(--at) * var(--pitch)));
+  transition: transform var(--slide, 120ms) cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.tour-reel .game-ticket {
+  --w: var(--tw);
+}
+
+/* Le jeu tiré se lève un peu, comme dans la rangée */
+.tour-reel.is-done .tour-reel-slot.is-center {
+  transform: translateY(-4px) scale(1.06);
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-reel-slot {
+    transition: none;
+  }
+}
+
 .tour-countdown {
   min-height: 26px;
   text-align: center;
@@ -96,6 +144,20 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
+}
+
+/* À l'entracte, l'hôte ouvre ou ferme la porte sur une ligne : le libellé et Oui / Non, l'explication dessous */
+.tour-late {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 200px);
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.tour-late .hint {
+  grid-column: 1 / -1;
+  font-size: 13px;
 }
 
 /* Le dernier jeu : une bande de papier et son podium */
@@ -579,9 +641,217 @@
   color: var(--gold-light);
 }
 
+/* Au salon, le programme tient sur une bande : les petites affiches des jeux cochés (« +N » au-delà de huit) et le bouton
+   qui ouvre le choix des jeux. Elle garde la même hauteur avec 3 jeux ou avec 30. */
+.tour-prog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+/* Une seule ligne : le composant compte combien d'affiches y tiennent avant « +N » */
+.tour-prog-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.tour-prog-strip > li {
+  flex: none;
+}
+
+.tour-prog-strip .game-ticket {
+  --w: 50px;
+}
+
+.tour-prog-more {
+  display: grid;
+  place-items: center;
+  min-width: 50px;
+  min-height: 37px;
+  padding: 0 8px;
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  color: var(--gold-light);
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.tour-prog-skip {
+  margin: 0;
+  color: var(--gold-light);
+}
+
+/* La façon de finir et combien : côte à côte quand la place le permet, l'un sous l'autre au téléphone */
+.tour-end-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.tour-end-row > .options {
+  flex: 1 1 280px;
+}
+
+/* Finir après un nombre de jeux : le compteur, et « Tous les jeux cochés » quand chaque jeu ne passe qu'une fois */
+.tour-end-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.tour-end-count .stepper strong {
+  min-width: 30px;
+}
+
+/* Les règles possibles de chaque jeu, repliées : une ligne par jeu coché */
+.variant-details summary {
+  width: fit-content;
+  color: var(--gold-light);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.variant-details[open] summary {
+  margin-bottom: 6px;
+}
+
+/* La fenêtre du choix des jeux : rangée par familles, qu'on coche d'un coup ou jeu par jeu */
+.tour-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tour-sheet-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.tour-sheet-top .hint {
+  margin: 0;
+}
+
+.tour-sheet-all {
+  display: flex;
+  gap: 6px;
+}
+
+.tour-sheet-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tour-sheet-group h3 {
+  margin: 0;
+}
+
+.tour-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-title);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.tour-group-toggle:disabled {
+  cursor: default;
+}
+
+.tour-group-toggle:hover:not(:disabled) {
+  color: var(--gold-light);
+}
+
+.tour-group-toggle .hint {
+  font-family: var(--font-body, inherit);
+  font-size: 13px;
+}
+
+/* Une famille cochée en partie : un trait au lieu de la coche */
+.check[aria-checked="mixed"] {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.check[aria-checked="mixed"]::after {
+  left: 4.5px;
+  top: 8px;
+  width: 10px;
+  height: 0;
+  border-width: 0 0 2.5px;
+  transform: none;
+}
+
+.tour-sheet .tour-games {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+}
+
+.tour-sheet .tour-game-pick {
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+}
+
+.tour-sheet .tour-game-pick .game-ticket {
+  --w: 46px;
+}
+
+/* Un long nom (Escarmouche) ne tasse pas l'affiche */
+.tour-game-pick .game-ticket {
+  flex: none;
+}
+
+/* « C'est bon » reste au bas de la fenêtre quand la liste défile */
+.tour-sheet-foot {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+  margin: 0 -24px -24px;
+  padding: 12px 24px 18px;
+  background: var(--panel);
+  border-top: 1px solid var(--line-soft);
+}
+
+.tour-sheet-foot .hint {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--gold-light);
+}
+
 .tour-role {
   display: flex;
   justify-content: center;
+}
+
+/* Au pied de la liste des joueurs */
+.lobby-players .tour-role {
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 
 /* La table du jeu tiré, pendant que chacun arrive */
@@ -891,6 +1161,51 @@
 @media (max-width: 520px) {
   .tour-finale-actions .report-link {
     display: none;
+  }
+
+  /* Le choix des jeux au téléphone : deux par ligne, le nombre de joueurs seulement quand le jeu sera passé */
+  .tour-sheet .tour-games {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tour-sheet .tour-game-pick {
+    gap: 8px;
+    padding: 5px 8px 5px 5px;
+  }
+
+  .tour-sheet .tour-game-pick .game-ticket {
+    --w: 38px;
+  }
+
+  .tour-sheet .tour-game-pick strong {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .tour-sheet .tour-game-pick:not(.is-full) .tour-game-text .hint {
+    display: none;
+  }
+
+  .tour-group-toggle {
+    font-size: 16px;
+  }
+
+  .tour-prog-strip .game-ticket {
+    --w: 46px;
+  }
+
+  .tour-prog-more {
+    min-width: 46px;
+    min-height: 34px;
+  }
+}
+
+/* La fenêtre perd ses marges quand la place manque (voir .modal) : la barre du bas la suit */
+@media (max-height: 800px), (max-width: 480px) {
+  .tour-sheet-foot {
+    bottom: -14px;
+    margin: 0 -14px -14px;
+    padding: 10px 14px 12px;
   }
 }
 
@@ -1635,6 +1950,11 @@
 
   .tour-draw-row .game-ticket {
     --w: 52px;
+  }
+
+  .tour-reel {
+    --tw: 64px;
+    --pitch: calc(var(--tw) + 8px);
   }
 
   .tour-countdown p {

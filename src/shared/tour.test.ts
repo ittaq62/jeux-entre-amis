@@ -43,6 +43,9 @@ import {
   resolveVariant,
   cleanCapitaleTeam,
   DEFAULT_CAPITALE_TEAM,
+  END_GAMES_MAX,
+  END_GAMES_MIN,
+  TOUR_GAME_GROUPS,
   TOUR_GAMES,
   tourCapitaleSettings,
   variantSettings,
@@ -128,11 +131,28 @@ describe("fin de la tournée", () => {
   });
   it("n'accepte que les valeurs proposées", () => {
     expect(sanitizeEnd({ kind: "games", count: 5 })).toEqual({ kind: "games", count: 5 });
-    expect(sanitizeEnd({ kind: "games", count: 4 })).toBeNull();
+    // Le nombre de jeux se règle de un en un, au-delà de 10, et jusqu'à tous les jeux du site (et plus, quand ils reviennent)
+    expect(sanitizeEnd({ kind: "games", count: 4 })).toEqual({ kind: "games", count: 4 });
+    expect(sanitizeEnd({ kind: "games", count: TOUR_GAMES.length })).toEqual({ kind: "games", count: TOUR_GAMES.length });
+    expect(END_GAMES_MAX).toBeGreaterThanOrEqual(2 * TOUR_GAMES.length);
+    expect(sanitizeEnd({ kind: "games", count: END_GAMES_MAX })).toEqual({ kind: "games", count: END_GAMES_MAX });
+    expect(sanitizeEnd({ kind: "games", count: END_GAMES_MAX + 1 })).toBeNull();
+    expect(sanitizeEnd({ kind: "games", count: END_GAMES_MIN - 1 })).toBeNull();
+    expect(sanitizeEnd({ kind: "games", count: 4.5 })).toBeNull();
+    expect(sanitizeEnd({ kind: "games", count: "6" })).toBeNull();
     expect(sanitizeEnd({ kind: "score", target: 50 })).toEqual({ kind: "score", target: 50 });
     expect(sanitizeEnd({ kind: "time", minutes: 15 })).toBeNull();
     expect(sanitizeEnd({ kind: "endless" })).toEqual({ kind: "endless" });
     expect(sanitizeEnd("n'importe quoi")).toBeNull();
+  });
+});
+
+describe("familles de jeux", () => {
+  it("rangent chaque jeu de tournée dans une seule famille", () => {
+    const listed = TOUR_GAME_GROUPS.flatMap((g) => g.games);
+    expect([...listed].sort()).toEqual([...TOUR_GAMES].sort());
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(new Set(TOUR_GAME_GROUPS.map((g) => g.id)).size).toBe(TOUR_GAME_GROUPS.length);
   });
 });
 

@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { ANNOUNCE_MS } from "../../shared/announce.ts";
 import { GAME_NAMES, type LobbyRoom, type SeatView } from "../../shared/protocol.ts";
 import {
   DEFAULT_CAPITALE_TEAM,
   END_CHOICES,
+  END_GAMES_MAX,
+  END_GAMES_MIN,
   maxExtras,
   votedRules,
   GAME_END_HOLD_MS,
@@ -12,7 +15,6 @@ import {
   RULES_MODES,
   TOUR_BOT_LEVELS,
   fitsGame,
-  GAME_SEATS,
   TOUR_GAMES,
   TOUR_MAX_PLAYERS,
   TOUR_POINTS,
@@ -29,7 +31,8 @@ import { useSession } from "../stores/session.ts";
 import { TableLobby, TableSize } from "../game/TableLobby.tsx";
 import { TeamsPanel } from "../game/TeamsPanel.tsx";
 import { TeamRules } from "../capitale/TeamRules.tsx";
-import { GameTicket, ReadyVote, TourSound } from "./TourParts.tsx";
+import { ReadyVote, TourSound } from "./TourParts.tsx";
+import { gamesCount, ProgrammeStrip, TourGamesSheet } from "./TourProgramme.tsx";
 
 interface Props {
   view: TourView;
@@ -74,9 +77,11 @@ export function lobbyRoomOf(view: TourView): LobbyRoom {
   };
 }
 
+// Des mots courts : les quatre façons de finir tiennent sur une ligne, même au téléphone (le compteur et la phrase dessous
+// disent le reste)
 const END_KINDS: { value: TourEnd["kind"]; label: string }[] = [
-  { value: "games", label: "Nombre de jeux" },
-  { value: "score", label: "Premier à un score" },
+  { value: "games", label: "Jeux" },
+  { value: "score", label: "Score" },
   { value: "time", label: "Durée" },
   { value: "endless", label: "Sans fin" },
 ];
@@ -122,31 +127,29 @@ export function TourLobby({ view, send, unread, onOpenChat, onLeave }: Props) {
             ? `Il faut deux équipes de même taille : c'est ${red} contre ${count - red}.`
             : undefined;
   const update = (settings: Extract<TourClientMessage, { t: "settings" }>["settings"]) => send({ t: "settings", settings });
-
-  const toggleGame = (game: (typeof TOUR_GAMES)[number]) => {
-    if (!isHost) return;
-    const on = s.games.includes(game);
-    if (on && s.games.length === 1) return;
-    update({ games: on ? s.games.filter((g) => g !== game) : [...s.games, game] });
-  };
+  // Le choix des jeux, dans sa fenêtre : la liste de tous les jeux ne tient plus dans le salon
+  const [sheet, setSheet] = useState(false);
+  const table = Math.max(2, count);
+  const skipped = s.games.filter((g) => !fitsGame(g, table));
 
   const end = s.end;
   const endValues =
-    end.kind === "games"
-      ? END_CHOICES.games.map((v) => ({ value: v, label: `${v} jeux` }))
-      : end.kind === "score"
-        ? END_CHOICES.score.map((v) => ({ value: v, label: `${v} points` }))
-        : end.kind === "time"
-          ? END_CHOICES.time.map((v) => ({ value: v, label: `${v} min` }))
-          : [];
-  const endValue = end.kind === "games" ? end.count : end.kind === "score" ? end.target : end.kind === "time" ? end.minutes : 0;
+    end.kind === "score"
+      ? END_CHOICES.score.map((v) => ({ value: v, label: `${v} points` }))
+      : end.kind === "time"
+        ? END_CHOICES.time.map((v) => ({ value: v, label: `${v} min` }))
+        : [];
+  const endValue = end.kind === "score" ? end.target : end.kind === "time" ? end.minutes : 0;
 
-  // Chaque jeu une seule fois : la tournée ne dure pas plus de jeux qu'il n'y en a de cochés
-  const length = end.kind === "games" ? (s.once ? Math.min(end.count, s.games.length) : end.count) : 0;
+  // Chaque jeu une seule fois : la tournée ne dure pas plus de jeux qu'il n'y en a de cochés. Le compteur va de un en un,
+  // jusqu'aux jeux cochés (une seule fois) ou jusqu'à la borne du site (un jeu peut revenir)
+  const longest = s.once ? s.games.length : END_GAMES_MAX;
+  const length = end.kind === "games" ? Math.min(end.count, longest) : 0;
+  const setLength = (n: number) => update({ end: { kind: "games", count: Math.max(END_GAMES_MIN, Math.min(END_GAMES_MAX, n)) } });
   const summary = [
-    `${s.games.length} jeu${s.games.length > 1 ? "x" : ""} au programme`,
+    `${gamesCount(s.games.length)} au programme`,
     end.kind === "games"
-      ? `fin après ${length} jeu${length > 1 ? "x" : ""}`
+      ? `fin après ${gamesCount(length)}`
       : end.kind === "score"
         ? `premier à ${end.target} points`
         : end.kind === "time"
@@ -185,104 +188,114 @@ export function TourLobby({ view, send, unread, onOpenChat, onLeave }: Props) {
       }
       seatNote={(seat) => (s.teams && seat.team !== undefined ? TOUR_TEAMS[seat.team as 0 | 1] : null)}
       aside={
-        <>
-          {s.teams && room.seats.length > 0 && (
-            <TeamsPanel room={room} send={(msg) => send(msg)} names={TOUR_TEAMS} colors={TOUR_TEAM_COLORS} />
-          )}
-          {view.you.member && (
-            <div className="tour-role">
-              {view.you.role === "player" ? (
-                <button className="btn btn-ghost btn-sm" onClick={() => send({ t: "watch" })}>
-                  Je préfère regarder
-                </button>
-              ) : null}
-            </div>
-          )}
-        </>
+        s.teams && room.seats.length > 0 ? (
+          <TeamsPanel room={room} send={(msg) => send(msg)} names={TOUR_TEAMS} colors={TOUR_TEAM_COLORS} />
+        ) : undefined
+      }
+      // Au pied de la liste des joueurs plutôt que sur une ligne à part
+      playersFoot={
+        view.you.member && view.you.role === "player" ? (
+          <div className="tour-role">
+            <button className="btn btn-ghost btn-sm" onClick={() => send({ t: "watch" })}>
+              Je préfère regarder
+            </button>
+          </div>
+        ) : undefined
       }
       summary={summary}
       rules={
         <>
           <div className="field">
-            <span className="field-label">Au programme</span>
-            <div className="tour-games">
-              {pickable.map((game) => {
-                const on = s.games.includes(game);
-                const room4 = fitsGame(game, Math.max(2, count));
-                return (
-                  <button
-                    key={game}
-                    type="button"
-                    className={`tour-game-pick ${on ? "is-on" : ""} ${room4 ? "" : "is-full"}`}
-                    aria-pressed={on}
-                    disabled={!isHost}
-                    onClick={() => toggleGame(game)}
-                  >
-                    <GameTicket game={game} size="sm" dim={!on} off={on && !room4} />
-                    <span className="tour-game-text">
-                      <strong>{GAME_NAMES[game]}</strong>
-                      <span className="hint">
-                        {room4
-                          ? `${GAME_SEATS[game].min} à ${GAME_SEATS[game].max} joueurs`
-                          : `${GAME_SEATS[game].max} joueurs au plus : il sera passé`}
-                      </span>
-                    </span>
-                    {/* La case, pour l'œil seulement : le bouton entier est la commande (un bouton dans un bouton n'est pas permis) */}
-                    <span className="check" aria-hidden="true" aria-checked={on} />
-                  </button>
-                );
-              })}
+            <div className="tour-prog-head">
+              <span className="field-label">
+                Au programme{" "}
+                <span className="hint num">
+                  {s.games.length} sur {pickable.length}
+                </span>
+              </span>
+              <button type="button" className="btn btn-sm" onClick={() => setSheet(true)}>
+                {isHost ? "Choisir les jeux" : "Voir les jeux"}
+              </button>
             </div>
+            <ProgrammeStrip games={s.games} players={table} />
+            {skipped.length > 0 && (
+              <p className="hint tour-prog-skip">
+                À {table}, {skipped.map((g) => GAME_NAMES[g]).join(", ")} {skipped.length > 1 ? "seront passés" : "sera passé"} : trop de
+                joueurs.
+              </p>
+            )}
             <div className="rule-list">
               <div className="rule-row" onClick={() => isHost && update({ once: !s.once })}>
                 <Check label="Chaque jeu une seule fois" checked={s.once} disabled={!isHost} onChange={() => {}} />
                 <span>
                   <strong>Chaque jeu une seule fois</strong>
                   <span className="hint">
-                    {s.once
-                      ? `Un jeu joué ne revient plus : la tournée s'arrête quand les ${s.games.length > 1 ? `${s.games.length} jeux cochés ont` : "jeux cochés ont"} tous été joués.`
-                      : "Sinon, un jeu peut revenir, mais jamais deux fois de suite."}
+                    {s.once ? "Un jeu joué ne revient plus." : "Sinon, un jeu peut revenir, jamais deux fois de suite."}
                   </span>
                 </span>
               </div>
             </div>
-            <p className="hint" style={{ margin: 0 }}>
-              Les jeux cochés sortent au hasard.
-            </p>
           </div>
 
           <div className="field">
             <span className="field-label">Fin de la tournée</span>
-            <Options<TourEnd["kind"]>
-              label="Fin de la tournée"
-              value={end.kind}
-              disabled={!isHost}
-              onChange={(k) => update({ end: endOf(k) })}
-              options={END_KINDS}
-            />
-            {endValues.length > 0 && (
-              <Options<number>
-                label="Combien"
-                value={endValue}
+            {/* La façon de finir et combien, sur une ligne quand la place le permet */}
+            <div className="tour-end-row">
+              <Options<TourEnd["kind"]>
+                label="Fin de la tournée"
+                value={end.kind}
                 disabled={!isHost}
-                onChange={(v) =>
-                  update({
-                    end:
-                      end.kind === "games"
-                        ? { kind: "games", count: v }
-                        : end.kind === "score"
-                          ? { kind: "score", target: v }
-                          : { kind: "time", minutes: v },
-                  })
-                }
-                options={endValues}
+                onChange={(k) => update({ end: endOf(k) })}
+                options={END_KINDS}
               />
-            )}
+              {end.kind === "games" && (
+                <div className="tour-end-count">
+                  <div className="stepper">
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-sm"
+                      disabled={!isHost || length <= END_GAMES_MIN}
+                      onClick={() => setLength(length - 1)}
+                      aria-label="Un jeu de moins"
+                    >
+                      −
+                    </button>
+                    <strong className="num" aria-live="polite">
+                      {length}
+                    </strong>
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-sm"
+                      disabled={!isHost || length >= longest}
+                      onClick={() => setLength(length + 1)}
+                      aria-label="Un jeu de plus"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span>jeu{length > 1 ? "x" : ""}</span>
+                  {isHost && s.once && length < s.games.length && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLength(s.games.length)}>
+                      Tous les jeux cochés
+                    </button>
+                  )}
+                </div>
+              )}
+              {endValues.length > 0 && (
+                <Options<number>
+                  label="Combien"
+                  value={endValue}
+                  disabled={!isHost}
+                  onChange={(v) => update({ end: end.kind === "score" ? { kind: "score", target: v } : { kind: "time", minutes: v } })}
+                  options={endValues}
+                />
+              )}
+            </div>
             <p className="hint" style={{ margin: 0 }}>
               {end.kind === "games"
-                ? s.once && end.count > s.games.length
-                  ? `Chaque jeu ne passant qu'une fois, la tournée s'arrêtera après ${s.games.length} jeu${s.games.length > 1 ? "x" : ""}.`
-                  : `La tournée s'arrête après ${end.count} jeux.`
+                ? s.once && length >= s.games.length
+                  ? `Chaque jeu une seule fois : la tournée s'arrête quand les ${gamesCount(s.games.length)} cochés sont passés.`
+                  : `La tournée s'arrête après ${gamesCount(length)}.`
                 : end.kind === "score"
                   ? `La tournée s'arrête dès qu'un joueur${s.teams ? " (ou une équipe)" : ""} atteint ${end.target} points.`
                   : end.kind === "time"
@@ -306,22 +319,19 @@ export function TourLobby({ view, send, unread, onOpenChat, onLeave }: Props) {
             <p className="hint" style={{ margin: 0 }}>
               Points à chaque jeu : {TOUR_POINTS.map((p, i) => `${i + 1}${i === 0 ? "er" : "e"} ${p}`).join(", ")}, puis 1 point.
               {s.teams && ` Les ${TOUR_TEAMS[0]} et les ${TOUR_TEAMS[1]} additionnent les points de leurs joueurs.`}
+              {s.teams && s.games.includes("capitale") && " Capitale en équipes se règle dans « Plus de règles »."}
             </p>
-            {s.teams && s.games.includes("capitale") && (
-              <div className="tour-cap-team">
-                <span className="field-sub">
-                  <strong>Capitale en équipes</strong> : réglé à part, pour chaque partie de Capitale
-                  {s.rules === "random" ? ", jamais tiré au sort avec les règles" : s.rules === "vote" ? ", hors du vote" : ""} (à 4 joueurs
-                  ou plus, en équipes égales).
-                </span>
-                <TeamRules
-                  s={s.capitaleTeam ?? DEFAULT_CAPITALE_TEAM}
-                  disabled={!isHost}
-                  update={(patch) => update({ capitaleTeam: { ...(s.capitaleTeam ?? DEFAULT_CAPITALE_TEAM), ...patch } })}
-                />
-              </div>
-            )}
           </div>
+
+          <TourGamesSheet
+            open={sheet}
+            onClose={() => setSheet(false)}
+            games={s.games}
+            pickable={pickable}
+            players={table}
+            isHost={isHost}
+            onChange={(games) => update({ games })}
+          />
         </>
       }
       moreRules={
@@ -339,35 +349,55 @@ export function TourLobby({ view, send, unread, onOpenChat, onLeave }: Props) {
               {RULES_MODES[s.rules].hint}
             </p>
             {s.rules !== "base" && (
-              <ul className="variant-list">
-                {s.games.map((g) => {
-                  // Un format (ils s'excluent), puis des règles à part : au hasard, tirées chacune de son côté et cumulables ;
-                  // votées, chacune oui ou non
-                  const extra = s.rules === "random" ? gameModifiers(g) : votedRules(g);
-                  return (
-                    <li key={g}>
-                      <strong>{GAME_NAMES[g]}</strong> :{" "}
-                      {gameVariants(g)
-                        .map((v) => v.name)
-                        .join(", ")}
-                      {extra.length > 0 && (
-                        <span className="hint">
-                          {" "}
-                          ·{" "}
-                          {s.rules === "random"
-                            ? extra.length > maxExtras(g)
-                              ? `en plus, jusqu'à ${maxExtras(g)} au hasard`
-                              : "en plus, au hasard"
-                            : "en plus, chacune votée oui ou non"}{" "}
-                          : {extra.map((m) => m.name).join(", ")}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              // Une ligne par jeu coché : repliée, pour que la liste ne s'allonge pas avec le programme
+              <details className="variant-details">
+                <summary>Les règles possibles de chaque jeu ({gamesCount(s.games.length)})</summary>
+                <ul className="variant-list">
+                  {s.games.map((g) => {
+                    // Un format (ils s'excluent), puis des règles à part : au hasard, tirées chacune de son côté et cumulables ;
+                    // votées, chacune oui ou non
+                    const extra = s.rules === "random" ? gameModifiers(g) : votedRules(g);
+                    return (
+                      <li key={g}>
+                        <strong>{GAME_NAMES[g]}</strong> :{" "}
+                        {gameVariants(g)
+                          .map((v) => v.name)
+                          .join(", ")}
+                        {extra.length > 0 && (
+                          <span className="hint">
+                            {" "}
+                            ·{" "}
+                            {s.rules === "random"
+                              ? extra.length > maxExtras(g)
+                                ? `en plus, jusqu'à ${maxExtras(g)} au hasard`
+                                : "en plus, au hasard"
+                              : "en plus, chacune votée oui ou non"}{" "}
+                            : {extra.map((m) => m.name).join(", ")}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
             )}
           </div>
+
+          {s.teams && s.games.includes("capitale") && (
+            <div className="field tour-cap-team">
+              <span className="field-label">Capitale en équipes</span>
+              <span className="field-sub">
+                Réglé à part, pour chaque partie de Capitale
+                {s.rules === "random" ? ", jamais tiré au sort avec les règles" : s.rules === "vote" ? ", hors du vote" : ""} (à 4 joueurs
+                ou plus, en équipes égales).
+              </span>
+              <TeamRules
+                s={s.capitaleTeam ?? DEFAULT_CAPITALE_TEAM}
+                disabled={!isHost}
+                update={(patch) => update({ capitaleTeam: { ...(s.capitaleTeam ?? DEFAULT_CAPITALE_TEAM), ...patch } })}
+              />
+            </div>
+          )}
 
           <div className="field">
             <span className="field-label">Niveau des bots</span>

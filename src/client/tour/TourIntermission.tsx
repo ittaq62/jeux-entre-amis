@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { GAME_NAMES, type GameId } from "../../shared/protocol.ts";
 import { fitsGame, type TourClientMessage, type TourView } from "../../shared/tour.ts";
 import { Avatar } from "../components/Avatar.tsx";
@@ -11,6 +11,7 @@ import { play } from "../lib/sound.ts";
 import { usePrefs } from "../stores/prefs.ts";
 import { drawSchedule } from "./drawTiming.ts";
 import { GameTicket, playedGames, ReadyVote, rulesName, Standings, TourTop } from "./TourParts.tsx";
+import { ProgrammeStrip } from "./TourProgramme.tsx";
 import { TourRules } from "./TourRules.tsx";
 
 interface Props {
@@ -65,6 +66,9 @@ export function TourIntermission({ view, send, serverOffset, unread, onOpenChat,
                 players={players}
                 onDone={() => setRevealedKey(drawKey)}
               />
+            ) : view.settings.games.length >= REEL_FROM ? (
+              // Pas de tirage en cours : le programme en petit, sans rangées qui s'empilent
+              <ProgrammeStrip games={view.settings.games} players={Math.max(2, players)} />
             ) : (
               <div className="tour-draw-row">
                 {view.settings.games.map((g) => (
@@ -197,18 +201,35 @@ export function TourIntermission({ view, send, serverOffset, unread, onOpenChat,
   );
 }
 
-/** Le tirage : les dés roulent, la lumière passe d'une affiche à l'autre, ralentit, et s'arrête sur le jeu tiré. */
+/**
+ * À partir de combien de jeux au programme le tirage défile dans un bandeau d'une ligne : en dessous, toutes les affiches
+ * tiennent sur deux rangées au plus ; au-delà, les rangées s'empilaient et poussaient le classement hors de l'écran.
+ */
+const REEL_FROM = 9;
+/** Les affiches montées de chaque côté de la lumière : le cadre coupe celles qui dépassent */
+const REEL_SIDE = 5;
+
+/**
+ * Le tirage : les dés roulent, la lumière passe d'une affiche à l'autre, ralentit, et s'arrête sur le jeu tiré. Avec
+ * beaucoup de jeux, ce sont les affiches qui défilent sous la lumière, au centre d'un bandeau, comme une roue de loterie.
+ */
 function TourDraw({ games, pick, players, onDone }: { games: GameId[]; pick: GameId; players: number; onDone: () => void }) {
   const reduced = usePrefs((s) => s.reducedEffects);
   const target = Math.max(0, games.indexOf(pick));
-  const [lit, setLit] = useState(reduced ? target : 0);
+  // Le pas de la lumière, compté sans revenir à zéro : l'affiche éclairée est `step` modulo le nombre de jeux, et le
+  // bandeau avance toujours dans le même sens
+  const [step, setStep] = useState(reduced ? target : 0);
+  // Le temps d'un glissement du bandeau : court quand la lumière file, plus long quand elle hésite
+  const [slide, setSlide] = useState(0);
   const [done, setDone] = useState(reduced);
   // La tournée est rediffusée à chaque arrivée : le tirage ne repart que si le programme change vraiment
   const count = games.length;
+  const lit = step % Math.max(1, count);
+  const table = Math.max(2, players);
 
   useEffect(() => {
     if (reduced || count <= 1) {
-      setLit(target);
+      setStep(target);
       setDone(true);
       onDone();
       return;
@@ -216,9 +237,10 @@ function TourDraw({ games, pick, players, onDone }: { games: GameId[]; pick: Gam
     play("tourShake");
     // La durée est fixée d'avance selon le nombre de jeux (voir drawTiming.ts), les pas s'y répartissent
     const { steps, doneAt } = drawSchedule(count, target);
-    const timers = steps.map(({ at, pos }) =>
+    const timers = steps.map(({ at }, k) =>
       setTimeout(() => {
-        setLit(pos);
+        setSlide(Math.min(420, ((steps[k + 1]?.at ?? doneAt) - at) * 0.9));
+        setStep(k + 1);
         play("tourTick", { volume: 0.16 });
       }, at),
     );
@@ -234,6 +256,29 @@ function TourDraw({ games, pick, players, onDone }: { games: GameId[]; pick: Gam
     // Le tirage ne repart que si le programme change vraiment, pas à chaque nouvelle vue
   }, [count, target, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (count >= REEL_FROM) {
+    const slots = Array.from({ length: 2 * REEL_SIDE + 1 }, (_, i) => i - REEL_SIDE);
+    return (
+      <div className={`tour-reel ${done ? "is-done" : ""}`} style={{ "--slide": `${Math.round(slide)}ms` } as CSSProperties}>
+        {slots.map((offset) => {
+          const v = step + offset;
+          const g = games[((v % count) + count) % count]!;
+          const center = offset === 0;
+          return (
+            <span
+              key={v}
+              className={`tour-reel-slot ${center ? "is-center" : ""}`}
+              style={{ "--at": offset } as CSSProperties}
+              aria-hidden={!center}
+            >
+              <GameTicket game={g} lit={!done && center} chosen={done && center} dim={done && !center} off={!fitsGame(g, table)} />
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div className="tour-draw-row">
       {games.map((g, i) => (
@@ -242,13 +287,7 @@ function TourDraw({ games, pick, players, onDone }: { games: GameId[]; pick: Gam
           animate={done && g === pick ? { scale: 1.08, y: -6 } : { scale: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 18 }}
         >
-          <GameTicket
-            game={g}
-            lit={!done && i === lit}
-            chosen={done && g === pick}
-            dim={done && g !== pick}
-            off={!fitsGame(g, Math.max(2, players))}
-          />
+          <GameTicket game={g} lit={!done && i === lit} chosen={done && g === pick} dim={done && g !== pick} off={!fitsGame(g, table)} />
         </motion.span>
       ))}
     </div>

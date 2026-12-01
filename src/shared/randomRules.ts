@@ -21,8 +21,8 @@ const ALSO_DRAWN: Partial<Record<GameId, string[]>> = {
 const TABLE_BLURBS: Partial<Record<GameId, Record<string, string>>> = {
   // La durée d'une partie de Capitale, à une table, est celle de l'hôte (la tournée joue 20 minutes)
   capitale: { classique: "Le plateau des villes et ses bâtiments spéciaux : le plus riche gagne." },
-  // Une table de Culbute joue un seul combat (la tournée en enchaîne trois)
-  culbute: { classique: "Trois vies chacun." },
+  // Une table de Culbute joue un seul combat (la tournée en enchaîne trois en mort subite)
+  culbute: { classique: "Trois vies chacun.", subite: "Une seule vie, et tout le monde commence à 100 %." },
   // Une table de minigolf joue neuf trous (la tournée en joue trois)
   minigolf: { classique: "Neuf trous d'un parcours tiré au sort.", six: "Six trous d'un parcours tiré au sort." },
   // Une table de bowling joue dix frames (la tournée en joue trois)
