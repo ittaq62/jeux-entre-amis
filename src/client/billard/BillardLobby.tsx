@@ -65,6 +65,12 @@ export function formatLabel(s: BillardConfig): string {
   return s.races > 1 ? `${s.races} manches gagnantes` : "une manche";
 }
 
+/** Les règles de la table en une ligne (« La bille 9 · 2 manches gagnantes · Le club anglais · grandes poches ») */
+export function tableSummary(s: BillardConfig, salleName: string, teams: boolean): string {
+  const house = [s.larges ? "grandes poches" : null, s.glisse ? "tapis qui glisse" : null, s.rebonds ? "bandes folles" : null];
+  return [VARIANT_NAMES[s.variant], formatLabel(s), salleName, ...house, teams ? "en équipes" : null].filter(Boolean).join(" · ");
+}
+
 /** Le salon d'une table de billard : le salon commun, sa queue, et les règles de la partie. */
 export function BillardLobby({ room, send, ...rest }: Props) {
   const s: BillardConfig = applyDrawnRules("billard", { ...DEFAULT_CONFIG, ...room.settings.billard }, DEFAULT_CONFIG, tableDraw(room));
@@ -74,13 +80,8 @@ export function BillardLobby({ room, send, ...rest }: Props) {
   const mine = room.you.seatId ? room.teams[room.you.seatId] : undefined;
   const ready = readySalles();
   const salleName = s.salle === "hasard" ? "salle au hasard" : SALLES[s.salle].name;
-  const house = [s.larges ? "grandes poches" : null, s.glisse ? "tapis qui glisse" : null, s.rebonds ? "bandes folles" : null].filter(
-    Boolean,
-  );
   const teamsShown = s.teams || (s.variant === "huit" && room.seats.length > 2);
-  const summary = [VARIANT_NAMES[s.variant], formatLabel(s), salleName, ...house, teamsShown ? "en équipes" : null]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = tableSummary(s, salleName, teamsShown);
 
   const rule = (key: RuleKey, title: string, hint: string) => (
     <div className={`rule-row ${locked(key) ? "is-forced" : ""}`} onClick={() => isHost && !locked(key) && update({ [key]: !s[key] })}>

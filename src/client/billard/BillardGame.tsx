@@ -5,6 +5,7 @@ import type { BillardClientMessage, BillardRoomView } from "../../shared/games/b
 import { SALLES } from "../../shared/games/billard/salles.ts";
 import { Icon } from "../components/Icon.tsx";
 import { ReportButton } from "../components/ReportButton.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { MenuSound, SoundButton } from "../components/SoundSettings.tsx";
 import { EmotePicker } from "../game/ChatPanel.tsx";
 import { FirstSecondsPanel } from "../game/FirstSecondsPanel.tsx";
@@ -17,7 +18,7 @@ import { usePrefs } from "../stores/prefs.ts";
 import { useTourBridge } from "../tour/bridge.ts";
 import { HowToPlay } from "./BillardHelp.tsx";
 import { BillardCoach } from "./coach.tsx";
-import { formatLabel } from "./BillardLobby.tsx";
+import { formatLabel, tableSummary } from "./BillardLobby.tsx";
 import { BallDot } from "./LookPicker.tsx";
 import { CUE_STYLES } from "./scene/textures.ts";
 import { BillardRuntime, type HudState, type Moment } from "./runtime.ts";
@@ -292,6 +293,10 @@ export function BillardGame({
             <span className="bl-btn-label">{hud?.mode === "dessus" ? "Dessus" : "Queue"}</span>
           </button>
           <SoundButton className="btn btn-sm btn-ghost bl-icon-btn" />
+          {/* Les règles, à portée de main en pleine partie (la partie continue pendant qu'on les lit) */}
+          <RulesButton className="btn btn-sm btn-ghost bl-icon-btn" summary={tableSummary(v.cfg, SALLES[v.salle].name, v.cfg.teams)}>
+            <HowToPlay variant={v.cfg.variant} />
+          </RulesButton>
           <button className="btn btn-sm btn-ghost bl-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
             {unread > 0 && <span className="bl-unread">{unread}</span>}
