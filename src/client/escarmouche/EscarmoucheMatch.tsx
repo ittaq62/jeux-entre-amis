@@ -28,6 +28,7 @@ import { watchFirstSeconds } from "../lib/firstSeconds.ts";
 import { useGateClock, useLoadedSignal } from "../lib/loadGate.ts";
 import { nextFrame } from "../lib/prepare.ts";
 import { FirstSecondsPanel } from "../game/FirstSecondsPanel.tsx";
+import { PointsLine } from "../game/EloLine.tsx";
 import { GameLoading, loadingShown, type LoadingTheme } from "../game/GameLoading.tsx";
 
 /** L'écran de chargement aux couleurs du front */
@@ -416,6 +417,8 @@ function GameOver({
             {myResult.delta})
           </p>
         )}
+        {/* Ce que la partie a rapporté, au temps joué (arrivé en cours : depuis son arrivée) */}
+        <PointsLine result={myResult} className="hint" />
         <Podium room={room} order={order} />
         <table className="esc-over-table">
           <thead>
