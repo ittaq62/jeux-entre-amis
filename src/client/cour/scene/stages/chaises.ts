@@ -236,8 +236,10 @@ export class ChaisesStage implements Stage {
             ? dashPos(v, this.myIdx, now)
             : walkPos(v, v.ang[this.myIdx]!);
       const r = Math.hypot(x, z) || 1;
-      // Au-dessus de mon épaule, de l'extérieur du cercle, les chaises devant
-      return shot(o.x + (x / r) * (r + 4.5), 4.2, o.z + (z / r) * (r + 4.5), o.x + x * 0.3, 0.6, o.z + z * 0.3, 52, { ease: 1.2 });
+      // Au-dessus de mon épaule, de l'extérieur du cercle mais en deçà de la guirlande (rayon 9, vers 4 m de haut : la
+      // caméra passait au milieu des ampoules), et assez haut pour voir les chaises devant
+      const back = Math.min(r + 3, 7.6);
+      return shot(o.x + (x / r) * back, 5.6, o.z + (z / r) * back, o.x + x * 0.25, 0.4, o.z + z * 0.25, 54, { ease: 1.2 });
     }
     const a = now / 9000;
     return shot(o.x + Math.cos(a) * 13, 8.5, o.z + Math.sin(a) * 13, o.x, 0.5, o.z, 50, { ease: 0.6 });

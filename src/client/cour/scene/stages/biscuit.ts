@@ -126,6 +126,7 @@ function biscuitGeometry(): THREE.BufferGeometry {
 }
 
 export class BiscuitStage implements Stage {
+  readonly hideMyTag = true;
   private root = new THREE.Group();
   private boxes: THREE.Group[] = [];
   private biscuits: THREE.Mesh[] = [];

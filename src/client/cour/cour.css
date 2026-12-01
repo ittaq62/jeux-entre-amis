@@ -959,6 +959,7 @@
   display: inline-grid;
   place-items: center;
   min-width: 24px;
+  padding: 0 5px;
   height: 24px;
   margin-right: 3px;
   border-radius: 6px;

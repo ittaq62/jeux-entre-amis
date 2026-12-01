@@ -379,7 +379,16 @@ function EpervierControls({ s, stage }: { s: H; stage: EpervierStage }) {
             ? `Traverse ! ${num(s.left)} s`
             : `Traversée ${num(s.crossing) + 1}, attends le sifflet…`}
       </div>
-      <Stick onMove={(x, y) => stage.move(x, y)} />
+      {coarse() ? (
+        <Stick onMove={(x, y) => stage.move(x, y)} />
+      ) : (
+        <p className="cg-keys-hint">
+          <kbd>Z</kbd>
+          <kbd>Q</kbd>
+          <kbd>S</kbd>
+          <kbd>D</kbd> ou les flèches pour courir · <kbd>Espace</kbd> {hawk ? "pour plonger" : "pour un bond"}
+        </p>
+      )}
       <button
         className={`cg-dash ${num(s.dashIn) > 0 ? "is-wait" : ""}`}
         onPointerDown={() => stage.dash()}

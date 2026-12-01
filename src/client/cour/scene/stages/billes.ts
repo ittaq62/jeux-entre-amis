@@ -15,6 +15,8 @@ const GAP_X = 3.4;
 const GAP_Z = 5.2;
 // Les billes se voient un peu plus grosses qu'elles ne sont (leurs chocs restent ceux de vraies billes)
 const MARBLE_SCALE = 1.7;
+/** Les billes qu'on peut dessiner : vingt duels, sept billes chacun (la bille en main comprise) */
+const MAX_MARBLES = 20 * 7;
 const COLORS: [string, string] = ["#e0303e", "#2f6fd1"];
 
 /** Où est un duel (le coin de son carré), et la ligne de lancer */
@@ -35,12 +37,15 @@ interface Anim {
 }
 
 export class BillesStage implements Stage {
+  readonly hideMyTag = true;
   private root = new THREE.Group();
   private marbles: THREE.InstancedMesh;
   private anims = new Map<number, Anim>();
   private lastShot = new Map<number, number>();
   private aim: THREE.Group;
   private aimBar: THREE.Mesh;
+  /** À mon tour : un anneau qui bat autour de ma bille, là d'où l'on tire */
+  private handRing: THREE.Mesh;
   private drag: { x: number; y: number } | null = null;
   private aimState = { angle: 0, power: 0 };
   private myIdx = -1;
@@ -56,9 +61,9 @@ export class BillesStage implements Stage {
     this.marbles = new THREE.InstancedMesh(
       keep(new THREE.SphereGeometry(MARBLE_R * MARBLE_SCALE, 14, 10)),
       keep(new THREE.MeshPhysicalMaterial({ roughness: 0.05, metalness: 0, transmission: 0.35, thickness: 0.02, clearcoat: 1, ior: 1.5 })),
-      20 * 7,
+      MAX_MARBLES,
     );
-    this.marbles.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(20 * 7 * 3), 3);
+    this.marbles.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_MARBLES * 3), 3);
     this.marbles.count = 0;
     this.marbles.castShadow = true;
     this.marbles.frustumCulled = false;
@@ -77,6 +82,14 @@ export class BillesStage implements Stage {
     this.aim.add(tip);
     this.aim.visible = false;
     this.root.add(this.aim);
+    this.handRing = new THREE.Mesh(
+      keep(new THREE.RingGeometry(0.075, 0.1, 28)),
+      keep(new THREE.MeshBasicMaterial({ color: "#ffd84a", transparent: true, opacity: 0.9, depthTest: false })),
+    );
+    this.handRing.rotation.x = -Math.PI / 2;
+    this.handRing.renderOrder = 4;
+    this.handRing.visible = false;
+    this.root.add(this.handRing);
     // Le seau de gelée
     this.bucketProto = new THREE.Group();
     const pail = new THREE.Mesh(
@@ -161,6 +174,11 @@ export class BillesStage implements Stage {
         }
       } else {
         for (const mm of d.marbles) this.place(n++, o.x + pit.x + mm.x, o.z + pit.z + mm.y, mm.o, mm.pot > 0);
+        // La bille de celui qui va lancer, posée sur sa ligne (sans elle, on ne savait pas d'où tirer)
+        if (d.winner < 0 && now >= d.ready - 400) {
+          const side: 0 | 1 = d.turn === 0 ? 0 : 1;
+          this.place(n++, o.x + pit.x + startX(side), o.z + pit.z, side, false);
+        }
       }
       // Les deux joueurs : celui qui lance accroupi sur la ligne, l'autre debout à côté
       for (const side of [0, 1] as const) {
@@ -204,13 +222,20 @@ export class BillesStage implements Stage {
       if (v.duelOf[i]! >= 0) return;
       out.set(id, { x: o.x + (COLS / 2) * GAP_X + 1.5, z: o.z + 1 + (i % 4) * 0.8, face: -Math.PI / 2, act: "cheer", stiff: 4 });
     });
-    this.marbles.count = n;
+    this.marbles.count = Math.min(n, MAX_MARBLES);
     this.marbles.instanceMatrix.needsUpdate = true;
     if (this.marbles.instanceColor) this.marbles.instanceColor.needsUpdate = true;
     // Ma visée
     const d = this.myDuel >= 0 ? v.duels[this.myDuel] : undefined;
     const myTurn = this.isMyTurn(v, now);
     this.aim.visible = Boolean(myTurn && this.drag && d);
+    this.handRing.visible = Boolean(myTurn && !this.drag && d);
+    if (this.handRing.visible && d) {
+      const pit = pitAt(this.myDuel);
+      const side = d.a === this.myIdx ? 0 : 1;
+      this.handRing.position.set(pit.x + startX(side), 0.075, pit.z);
+      this.handRing.scale.setScalar(1 + Math.sin(now / 160) * 0.18);
+    }
     if (this.aim.visible && d) {
       const pit = pitAt(this.myDuel);
       const side = d.a === this.myIdx ? 0 : 1;
@@ -226,6 +251,7 @@ export class BillesStage implements Stage {
   }
 
   private place(k: number, x: number, z: number, o: 0 | 1, pot: boolean) {
+    if (k >= MAX_MARBLES) return;
     this.m4.makeTranslation(x - this.root.position.x, pot ? 0.04 : 0.06 + MARBLE_R * MARBLE_SCALE, z - this.root.position.z);
     this.marbles.setMatrixAt(k, this.m4);
     this.marbles.setColorAt(k, this.col.set(COLORS[o]));
@@ -296,7 +322,8 @@ export class BillesStage implements Stage {
       const side = d.a === this.myIdx ? 0 : 1;
       // À mon tour, à hauteur d'yeux derrière ma bille ; sinon un peu en retrait, de trois quarts
       if (this.isMyTurn(v, now))
-        return shot(o.x + pit.x + startX(side), 1.15, o.z + pit.z - 1.1, o.x + pit.x, 0, o.z + pit.z + 2.2, 52, { ease: 1.6 });
+        // (assez en retrait pour que ma bille soit dans le bas de l'écran, pas coupée par le bord, et le pot au fond)
+        return shot(o.x + pit.x + startX(side), 1.25, o.z + pit.z - 1.55, o.x + pit.x, 0, o.z + pit.z + 1.4, 52, { ease: 1.6 });
       return shot(o.x + pit.x + 1.6, 2.6, o.z + pit.z - 2.4, o.x + pit.x, 0, o.z + pit.z + 1.4, 50, { ease: 1.2 });
     }
     const rows = Math.ceil((v?.duels.length ?? 8) / COLS);

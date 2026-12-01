@@ -10,12 +10,13 @@ import { between, byLevel, clamp, OUT, PLAYING, SAFE, type EpCtx } from "./commo
 const NUMBERS_S = 9;
 const LIMIT_S = 170;
 /** Le temps pour sauter quand on est devant une rangée inconnue */
-export const DECIDE_S = 7;
-/** Un saut d'une rangée connue à la suivante (le premier de file court plus vite pour rejoindre le front) */
-const HOP_MS = 520;
-const RUN_MS = 300;
+export const DECIDE_S = 6;
+/** Un saut d'une rangée connue à la suivante (le premier de file court plus vite pour rejoindre le front) : vif, pour
+ * ne pas faire attendre ceux qui suivent */
+const HOP_MS = 330;
+const RUN_MS = 190;
 /** Après une chute, le temps que le suivant comprenne et s'élance */
-const AFTER_FALL_MS = 1600;
+const AFTER_FALL_MS = 1100;
 
 export interface NenupharsState {
   kind: "nenuphars";
@@ -138,10 +139,10 @@ function faceRow(s: NenupharsState, now: number, ctx: EpCtx) {
   s.decideBy = now + (ctx.eclair ? DECIDE_S * 0.62 : DECIDE_S) * 1000;
   const row = s.pos[i]! + 1;
   s.facing = row;
-  s.hintAt = s.fly[row] ? now + between(ctx.rng, 1300, 4200) : 0;
+  s.hintAt = s.fly[row] ? now + between(ctx.rng, 900, 2900) : 0;
   // Le bot saute après avoir hésité un peu (il attend parfois la libellule)
   const lv = ctx.level(s.ids[i]!);
-  s.botAt = now + between(ctx.rng, 800, byLevel(lv, [2300, 3200, 4000]));
+  s.botAt = now + between(ctx.rng, 550, byLevel(lv, [1700, 2300, 3000]));
   ctx.fx("hesite", { id: s.ids[i], a: row });
 }
 

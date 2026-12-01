@@ -84,6 +84,7 @@ export class CourRuntime {
   private skipped = false;
   private skippedPhase = "";
   private tags = new Map<string, THREE.Sprite>();
+  private tagPos = new THREE.Vector3();
   private disposed = false;
   private ctx: StageCtx;
   private resultsFocus: string[] = [];
@@ -321,9 +322,14 @@ export class CourRuntime {
     // Ceux qui ne sont nulle part ne se montrent pas
     for (const a of this.actorList) a.update(targets.get(a.info.id) ?? null, now, dt);
     this.shadows?.update(this.actorList, (x, z) => this.world.groundAt(x, z));
+    // Les noms au-dessus des têtes : pas tout contre la caméra (ils prendraient tout l'écran), et pas le mien quand
+    // l'épreuve me met déjà en face (un duel, la finale)
+    const camPos = this.world.camera.position;
     for (const [id, tag] of this.tags) {
       const c = m.cands.find((x) => x.id === id);
-      tag.visible = Boolean(c && this.actors.get(id)?.visible);
+      const near = tag.getWorldPosition(this.tagPos).distanceTo(camPos) < 3.4;
+      const mineHidden = id === this.o.me && m.phase === "play" && Boolean(this.stage?.hideMyTag);
+      tag.visible = Boolean(c && this.actors.get(id)?.visible) && !near && !mineHidden;
     }
     this.host.update(now, dt);
     this.bursts.update(dt);

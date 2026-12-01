@@ -16,6 +16,7 @@ const BEAM_Y = 2.2;
 const GAP = 1.05;
 
 export class PolochonsStage implements Stage {
+  readonly hideMyTag = true;
   private root = new THREE.Group();
   private pool: FoamPool;
   private pillows: THREE.Mesh[] = [];
@@ -189,8 +190,9 @@ export class PolochonsStage implements Stage {
     void m;
     const sway = Math.sin(now / 3000) * 0.8;
     if (v && this.myIdx >= 0 && v.stage !== "fin") {
+      // De profil, un peu de mon côté : les deux sur la poutre, la foule derrière (dans mon dos, ma tête cachait l'autre)
       const side = this.myIdx === 0 ? -1 : 1;
-      return shot(side * 3.2 + sway * 0.3, BEAM_Y + 1.5, -4.2, -side * 0.3, BEAM_Y + 0.9, 0, 50, { ease: 1.2 });
+      return shot(side * 1.3 + sway * 0.2, BEAM_Y + 1.25, -5.3, side * 0.2, BEAM_Y + 0.85, 0, 46, { ease: 1.2 });
     }
     return shot(sway, BEAM_Y + 1.8, -6.5, 0, BEAM_Y + 0.6, 0, 48, { ease: 0.9 });
   }

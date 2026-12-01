@@ -108,6 +108,8 @@ export interface Stage {
   key?(code: string, down: boolean, v: EpView | null): void;
   /** Ce que la partie affiche par-dessus (consignes, état), pour l'interface */
   hud?(v: EpView, now: number): Record<string, unknown>;
+  /** Mon nom au-dessus de ma tête ne sert à rien ici (un duel, la finale : je sais où je suis) */
+  readonly hideMyTag?: boolean;
   dispose(): void;
 }
 
