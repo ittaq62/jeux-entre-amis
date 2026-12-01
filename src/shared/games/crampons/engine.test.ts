@@ -683,6 +683,48 @@ describe("son gardien qui capte le ballon", () => {
     expect(m.players[m.humans[0]!.active]!.role).not.toBe("GK");
   });
 
+  it("son dégagement part où il le vise, plus ou moins loin selon la charge, et retombe sur le terrain", () => {
+    /** Où le ballon s'arrête (ou sort) après un dégagement visé dans cette direction, à cette puissance */
+    const clear = (seed: number, mx: number, mz: number, power: number) => {
+      const { m, gk, dir } = caught(seed);
+      for (let i = 0; i < 20; i++) stepMatch(m);
+      pushAction(m, "moi", "shot", power, mx * dir, mz);
+      for (let i = 0; i < 30 && m.owner === gk.i; i++) stepMatch(m);
+      expect(m.owner).toBe(-1);
+      // Personne ne le touche : on regarde où il finit tout seul
+      const b = { ...m.ball };
+      let out = false;
+      let land: [number, number] | null = null;
+      for (let t = 0; t < 8; t += DT) {
+        stepBall(b, DT);
+        if (!land && b.y <= BALL_R + 0.01 && b.vy <= 0) land = [b.x, b.z];
+        if (Math.abs(b.x) > HALF_L || Math.abs(b.z) > HALF_W) out = true;
+      }
+      return { dir, x0: gk.x, land: land!, out };
+    };
+    for (const seed of [5, 9]) {
+      // Plein axe, à fond : loin devant, sur le terrain
+      const far = clear(seed, 1, 0, 1);
+      expect(far.out).toBe(false);
+      expect((far.land[0] - far.x0) * far.dir).toBeGreaterThan(45);
+      // Une petite charge : moins loin
+      const short = clear(seed, 1, 0, 0.1);
+      expect(short.out).toBe(false);
+      expect((short.land[0] - short.x0) * short.dir).toBeLessThan((far.land[0] - far.x0) * far.dir - 15);
+      // Vers le haut ou vers le bas de l'écran : de son côté, et pas toujours au même endroit
+      const up = clear(seed, 0.6, -0.8, 1);
+      const down = clear(seed, 0.6, 0.8, 1);
+      expect(up.out).toBe(false);
+      expect(down.out).toBe(false);
+      expect(up.land[1]).toBeLessThan(-8);
+      expect(down.land[1]).toBeGreaterThan(8);
+      // Tout à fait de côté (la touche) : il reste un peu d'avant, et le ballon ne sort pas
+      const side = clear(seed, 0, -1, 1);
+      expect(side.out).toBe(false);
+      expect(side.land[1]).toBeLessThan(up.land[1] + 12);
+    }
+  });
+
   it("s'il ne fait rien, l'ordinateur relance à sa place au bout de quelques secondes", () => {
     const { m, gk } = caught(7);
     for (let i = 0; i < Math.round(4 / DT) && m.owner === gk.i; i++) stepMatch(m);

@@ -848,15 +848,23 @@ export class MatchRuntime {
   }
 
   /** La direction d'une action : le curseur, si le joueur vise avec, sinon le sens de sa course */
-  private aimOf(kind: HumanActionKind, mx: number, mz: number, cursor: { x: number; y: number } | null, scheme: Scheme): [number, number] {
+  private aimOf(
+    kind: HumanActionKind,
+    mx: number,
+    mz: number,
+    cursor: { x: number; y: number } | null,
+    scheme: Scheme,
+    clearing = false,
+  ): [number, number] {
     if (this.settings.aim !== "curseur" || scheme !== "clavier" || !cursor || !this.pred || !this.cursorPoint) return [mx, mz];
     const pt = this.scene.pickGround(cursor.x, cursor.y);
     if (!pt) return [mx, mz];
     const dx = pt[0] - this.pred.x;
     const dz = pt[1] - this.pred.z;
     const l = Math.hypot(dx, dz) || 1;
-    // Pour une frappe, le curseur donne la ligne de tir : on regarde où elle coupe la ligne de but
-    if (kind === "shot" || kind === "finesse" || kind === "chip") {
+    // Pour une frappe, le curseur donne la ligne de tir : on regarde où elle coupe la ligne de but. Pas pour le dégagement
+    // de son gardien : c'est une direction (avant, le curseur au-dessus du but l'envoyait toujours au même angle, dehors)
+    if (!clearing && (kind === "shot" || kind === "finesse" || kind === "chip")) {
       const toGoal = this.attackEnd() * HALF_L - this.pred.x;
       const z = Math.abs(dx) > 1 && Math.sign(dx) === Math.sign(toGoal) ? this.pred.z + (dz * toGoal) / dx : pt[1];
       return [Math.sign(toGoal), clamp(z / (GOAL_HALF + 0.3), -1, 1)];
@@ -980,7 +988,7 @@ export class MatchRuntime {
       // Le ballon est déjà parti au clic d'avant, le serveur ne le sait pas encore : un deuxième clic ne refait rien partir
       if (kicking && this.localKick && now - this.localKick.at < (this.rtt + 0.3) * 1000) return;
       const kind = kindFor(button);
-      const [ax, az] = this.aimOf(kind, mx, mz, pad.mouse, pad.scheme);
+      const [ax, az] = this.aimOf(kind, mx, mz, pad.mouse, pad.scheme, keeper && !taking);
       const to = kind === "pass" || kind === "through" || kind === "lob" ? this.receiver : -1;
       this.opts.act(kind, power, ax, az, to);
       this.kickedAt = now;

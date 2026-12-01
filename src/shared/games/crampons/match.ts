@@ -70,6 +70,8 @@ const HALFTIME_PAUSE = 2.5;
 const KEEPER_MIN_HOLD = 0.45;
 /** Après une faute, le jeu s'arrête vraiment : le joueur au sol, l'arbitre, le carton, avant que chacun se replace */
 const FOUL_PAUSE = 2.3;
+/** Le dégagement de son gardien : au plus 70° de l'axe du terrain (cos 70° = 0,34) */
+const CLEAR_MIN_FORWARD = 0.34;
 const CARD_PAUSE = 1.5;
 /** Le gardien qui plonge dans les pieds et manque le ballon fauche parfois l'attaquant (un penalty tous les trois ou quatre matchs) */
 const KEEPER_FOUL = 0.15;
@@ -231,13 +233,21 @@ function humanOrder(m: Match, p: Player, a: HumanAction): KickOrder {
   if (p.role !== "GK" || !shot || (m.restart?.kind === "penalty" && m.restart.taker === p.i)) {
     return { kind, power: a.p, ax: a.mx, az: a.mz, to: a.to };
   }
+  // Le dégagement part où on le vise, jusqu'à 70° de l'axe ; plus de biais, on garde ces 70° du côté visé (avant, tout ce
+  // qui n'était pas franchement devant partait au même angle, et à pleine puissance au même endroit hors du terrain).
+  // Vers son propre but, c'est droit devant.
   const dir = attackDir(m, p.team);
   const l = Math.hypot(a.mx, a.mz);
   let ax = l > 0.2 ? a.mx / l : dir;
   let az = l > 0.2 ? a.mz / l : 0;
-  if (ax * dir < 0.5) {
-    ax = dir * 0.8;
-    az = (Math.sign(az) || 1) * 0.6;
+  if (ax * dir < CLEAR_MIN_FORWARD) {
+    if (Math.abs(az) < 0.25) {
+      ax = dir;
+      az = 0;
+    } else {
+      ax = dir * CLEAR_MIN_FORWARD;
+      az = Math.sign(az) * Math.sqrt(1 - CLEAR_MIN_FORWARD * CLEAR_MIN_FORWARD);
+    }
   }
   return { kind: "clear", power: a.p, ax, az, to: -1 };
 }

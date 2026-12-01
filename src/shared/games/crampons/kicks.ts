@@ -399,10 +399,45 @@ function fireClear(m: Match, p: Player, o: KickOrder) {
   const l = Math.hypot(dx, dz);
   dx /= l;
   dz /= l;
-  [dx, dz] = spin(dx, dz, noise(m, 0.18));
-  const v = 25 + o.power * 10;
-  setBall(b, [dx * v * 0.87, v * 0.5, dz * v * 0.87]);
   m.pass = null;
+  if (p.human === null && p.role !== "GK") {
+    // Le défenseur de l'ordinateur sous pression : loin devant, peu importe où (en touche, c'est très bien aussi)
+    [dx, dz] = spin(dx, dz, noise(m, 0.18));
+    const v = 25 + o.power * 10;
+    setBall(b, [dx * v * 0.87, v * 0.5, dz * v * 0.87]);
+    return;
+  }
+  // Le gardien, et tout dégagement d'un humain : une chandelle qui part où on la vise, d'autant plus loin qu'on a chargé
+  // (de 30 à 65 m), et qui retombe sur le terrain. Avant, elle partait à plus de 90 m, et finissait le plus souvent dehors.
+  [dx, dz] = spin(dx, dz, noise(m, p.human !== null ? 0.05 : 0.12));
+  let dist = CLEAR_MIN + clamp(o.power, 0, 1) * (CLEAR_MAX - CLEAR_MIN);
+  let v = solveClear(b, dx, dz, dist);
+  for (let k = 0; k < 10 && dist > 14 && !landsIn(b, v); k++) {
+    dist *= 0.86;
+    v = solveClear(b, dx, dz, dist);
+  }
+  setBall(b, v);
+}
+
+const CLEAR_MIN = 30;
+const CLEAR_MAX = 65;
+
+/** La chandelle d'un dégagement qui retombe à `dist` mètres dans cette direction (plus elle va loin, plus elle monte) */
+function solveClear(b: Ball, dx: number, dz: number, dist: number): [number, number, number] {
+  const T = clamp(1.2 + dist * 0.026, 1.6, 2.9);
+  return solveLob(b, b.x + dx * dist, b.z + dz * dist, T);
+}
+
+/** Le ballon frappé ainsi reste-t-il sur le terrain, rebonds et roulé compris ? */
+function landsIn(b: Ball, v: [number, number, number]): boolean {
+  const sim = cloneBall(b);
+  [sim.vx, sim.vy, sim.vz] = v;
+  for (let t = 0; t < 7; t += DT) {
+    stepBall(sim, DT);
+    if (Math.abs(sim.x) > HALF_L - 0.5 || Math.abs(sim.z) > HALF_W - 0.5) return false;
+    if (sim.y <= BALL_R + 0.01 && Math.hypot(sim.vx, sim.vz) < 2) return true;
+  }
+  return true;
 }
 
 function fireShot(m: Match, p: Player, o: KickOrder, ev: MatchEvent[]) {
