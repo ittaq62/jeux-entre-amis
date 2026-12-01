@@ -59,10 +59,15 @@ export function floorTexture(keep: Keep, style: FloorStyle, seed = 1): THREE.Can
   return canvasTexture(keep, 256, 256, (g, w, h) => {
     switch (style) {
       case "damier": {
-        // Le carrelage noir et blanc des bistrots, un peu usé (quatre carreaux par case)
+        // Le carrelage des bistrots, crème et gris chaud, un peu usé (quatre carreaux par case) : moins tranché qu'un
+        // noir et blanc, pour que ce qui traîne par terre et les chefs se lisent dessus
         for (let y = 0; y < 2; y++)
           for (let x = 0; x < 2; x++) {
-            g.fillStyle = (x + y) % 2 ? "#3a3634" : "#e8e0cf";
+            const dark = (x + y) % 2 === 1;
+            const grad = g.createLinearGradient((x * w) / 2, (y * h) / 2, ((x + 1) * w) / 2, ((y + 1) * h) / 2);
+            grad.addColorStop(0, dark ? "#6a5f56" : "#ece2cc");
+            grad.addColorStop(1, dark ? "#5c524a" : "#dfd3ba");
+            g.fillStyle = grad;
             g.fillRect((x * w) / 2, (y * h) / 2, w / 2, h / 2);
           }
         g.strokeStyle = "rgba(90,80,70,0.4)";

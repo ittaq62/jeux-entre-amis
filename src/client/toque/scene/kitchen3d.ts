@@ -93,7 +93,7 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
   const darkMat = keep(new THREE.MeshStandardMaterial({ color: "#1c1c20", roughness: 0.55 }));
   const steelMat = keep(new THREE.MeshStandardMaterial({ color: "#b8bec6", roughness: 0.42, metalness: 0.7 }));
   const brassMat = keep(new THREE.MeshStandardMaterial({ color: "#d4a648", roughness: 0.3, metalness: 0.9 }));
-  const woodMat = keep(new THREE.MeshStandardMaterial({ color: "#c08a50", roughness: 0.7 }));
+  const woodMat = keep(new THREE.MeshStandardMaterial({ color: "#6a3e1e", roughness: 0.7 }));
   const crateMat = keep(new THREE.MeshStandardMaterial({ color: "#b98a54", roughness: 0.85 }));
   const brickMat = keep(new THREE.MeshStandardMaterial({ color: "#b0583a", roughness: 0.9 }));
   // Le passe : sa laque rouge, ses lampes, son anneau, son tapis
@@ -150,6 +150,9 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
   const walls: THREE.BufferGeometry[][] = sections.map(() => []);
   const brassTops: THREE.BufferGeometry[][] = sections.map(() => []);
   const brassBits: THREE.BufferGeometry[][] = sections.map(() => []);
+  const trims: THREE.BufferGeometry[][] = sections.map(() => []);
+  const boardTops: THREE.BufferGeometry[][] = sections.map(() => []);
+  const doors: THREE.BufferGeometry[][] = sections.map(() => []);
   const passFronts: THREE.BufferGeometry[][] = sections.map(() => []);
   const passLamps: THREE.BufferGeometry[][] = sections.map(() => []);
   const at = (geo: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) => {
@@ -242,6 +245,22 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
         bodies[sec]!.push(at(box(0.96, COUNTER_H - 0.05, 0.96, 0.03), x, (COUNTER_H - 0.05) / 2, z));
         if (cell !== Cell.Stove && cell !== Cell.Fryer && cell !== Cell.Sink && !isOven)
           tops[sec]!.push(at(box(1.0, 0.05, 1.0, 0.012), x, COUNTER_H - 0.025, z));
+        // Le chant du plan de travail, côté cuisinier : une baguette plus sombre (on lit mieux chaque poste), et la
+        // porte du meuble en dessous
+        if (cell !== Cell.Pass) {
+          trims[sec]!.push(
+            at(box(0.98, 0.045, 0.06, 0.012), x + Math.sin(face) * 0.475, COUNTER_H - 0.03, z + Math.cos(face) * 0.475, face),
+          );
+          doors[sec]!.push(
+            at(
+              box(0.78, COUNTER_H - 0.22, 0.025, 0.01),
+              x + Math.sin(face) * 0.485,
+              (COUNTER_H - 0.05) / 2 + 0.01,
+              z + Math.cos(face) * 0.485,
+              face,
+            ),
+          );
+        }
         // Le pied du meuble, en retrait et sombre
         darks[sec]!.push(at(new THREE.BoxGeometry(0.9, 0.06, 0.9), x, 0.03, z));
         stationDetail(cell, i, x, z, face, fx, sg, sec);
@@ -255,7 +274,9 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
     const fdz = Math.cos(face);
     switch (cell) {
       case Cell.Board: {
-        woods[sec]!.push(at(box(0.66, 0.035, 0.5, 0.012), x, COUNTER_H + 0.017, z, face));
+        // La planche : un bois clair cerclé d'un bord sombre, pour qu'elle se détache sur n'importe quel plan de travail
+        woods[sec]!.push(at(box(0.72, 0.03, 0.56, 0.014), x, COUNTER_H + 0.014, z, face));
+        boardTops[sec]!.push(at(box(0.64, 0.036, 0.48, 0.012), x, COUNTER_H + 0.019, z, face));
         fx.seat = COUNTER_H + 0.035;
         break;
       }
@@ -427,6 +448,58 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
       }
     }
   }
+  // L'ombre douce au pied des meubles : sur chaque case de sol, un dégradé sombre le long des côtés qui touchent un
+  // meuble ou un mur (comme la lumière qui passe moins dans les coins) ; une texture par combinaison de côtés
+  const aoTex = new Map<number, THREE.CanvasTexture>();
+  const aoGeos = new Map<string, THREE.BufferGeometry[]>();
+  const blocks = (i: number, j: number) => {
+    const c = k.cells[j]!;
+    return c !== Cell.Void && !walkable(c) && k.section[j] === k.section[i];
+  };
+  for (let i = 0; i < k.cells.length; i++) {
+    if (!walkable(k.cells[i]!)) continue;
+    const x = i % k.W;
+    const y = Math.floor(i / k.W);
+    let mask = 0;
+    if (y > 0 && blocks(i, i - k.W)) mask |= 1;
+    if (y < k.H - 1 && blocks(i, i + k.W)) mask |= 2;
+    if (x > 0 && blocks(i, i - 1)) mask |= 4;
+    if (x < k.W - 1 && blocks(i, i + 1)) mask |= 8;
+    if (!mask) continue;
+    const [cx, cz] = cellCenter(k, i);
+    const key = `${k.section[i]}:${mask}`;
+    if (!aoGeos.has(key)) aoGeos.set(key, []);
+    aoGeos.get(key)!.push(at(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), cx, 0.003, cz));
+  }
+  for (const [key, geos] of aoGeos) {
+    const [sec, mask] = key.split(":").map(Number) as [number, number];
+    let tex = aoTex.get(mask);
+    if (!tex) {
+      tex = canvasTexture(keep, 64, 64, (g, w, h) => {
+        const edge = (x0: number, y0: number, x1: number, y1: number) => {
+          const grad = g.createLinearGradient(x0, y0, x1, y1);
+          grad.addColorStop(0, "rgba(20,12,6,0.55)");
+          grad.addColorStop(1, "rgba(20,12,6,0)");
+          g.fillStyle = grad;
+          g.fillRect(0, 0, w, h);
+        };
+        // Le haut de la toile est le fond de la cuisine (−z)
+        if (mask & 1) edge(0, 0, 0, h * 0.3);
+        if (mask & 2) edge(0, h, 0, h * 0.7);
+        if (mask & 4) edge(0, 0, w * 0.3, 0);
+        if (mask & 8) edge(w, 0, w * 0.7, 0);
+      });
+      aoTex.set(mask, tex);
+    }
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) continue;
+    keep(merged);
+    const m = new THREE.Mesh(merged, keep(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })));
+    m.renderOrder = 1;
+    sections[sec]!.add(m);
+  }
+
   // On fond tout ce qui ne bouge pas, par morceau et par matière
   const fused = (list: THREE.BufferGeometry[][], mat: THREE.Material, shadows: [boolean, boolean]) => {
     list.forEach((geos, s) => {
@@ -456,10 +529,27 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
   fused(darks, darkMat, [true, true]);
   fused(steels, steelMat, [true, true]);
   fused(woods, woodMat, [true, true]);
+  fused(boardTops, keep(new THREE.MeshStandardMaterial({ color: "#f1dcaa", roughness: 0.75 })), [true, true]);
   fused(crates, crateMat, [true, true]);
   fused(bricks, brickMat, [true, true]);
   fused(brassTops, keep(new THREE.MeshStandardMaterial({ color: "#d9a850", roughness: 0.32, metalness: 0.8 })), [true, true]);
   fused(brassBits, brassMat, [true, false]);
+  const metalTop = theme.top === "inox" || theme.top === "zinc";
+  fused(
+    trims,
+    keep(
+      new THREE.MeshStandardMaterial({
+        color: metalTop ? "#d8dde2" : new THREE.Color(theme.body).multiplyScalar(0.55),
+        roughness: metalTop ? 0.3 : 0.55,
+        metalness: metalTop ? 0.75 : 0,
+      }),
+    ),
+    [false, true],
+  );
+  fused(doors, keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.body).multiplyScalar(1.18), roughness: 0.55 })), [
+    false,
+    true,
+  ]);
   fused(
     passFronts,
     keep(
