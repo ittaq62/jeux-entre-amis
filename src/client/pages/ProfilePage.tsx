@@ -15,6 +15,7 @@ import { Chip } from "../components/Chip.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { StreakCarnet } from "../components/StreakCarnet.tsx";
 import { VersusCard } from "../components/VersusCard.tsx";
+import { ReportPlayerButton } from "../components/ReportPlayer.tsx";
 import { Stars } from "../stars/Stars.tsx";
 import "./profileShelf.css";
 import { STAR_GAME_BY_ID } from "../../shared/starMaps.ts";
@@ -86,6 +87,7 @@ export function ProfilePage({ pseudo }: { pseudo: string }) {
   const refreshFriends = useHub((s) => s.refreshFriends);
   const games = useSession((s) => s.games);
   const tourOn = useSession((s) => s.tour);
+  const meAdmin = useSession((s) => Boolean(s.user?.admin));
   const [shelf, setShelf] = useState<TableGame>("uno");
   // Les points de tous les jeux, dépliés (sinon les trois jeux les plus fournis, au-delà de quatre)
   const [allPoints, setAllPoints] = useState(false);
@@ -366,6 +368,12 @@ export function ProfilePage({ pseudo }: { pseudo: string }) {
             )}
             {profile.friendship === "outgoing" && <span className="tag">Demande envoyée</span>}
             {profile.friendship === "accepted" && <span className="tag tag-strong">Ami</span>}
+            {profile.friendship !== "self" && meAdmin && (
+              <Link href={`/admin/joueurs/${user.id}`} className="btn btn-ghost btn-sm">
+                Fiche admin
+              </Link>
+            )}
+            {profile.friendship !== "self" && <ReportPlayerButton target={{ id: user.id, pseudo: user.pseudo }} />}
           </div>
         </section>
 

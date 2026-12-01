@@ -1,0 +1,92 @@
+/* « Signaler ce joueur » : la liste des raisons, une par ligne, la choisie dorée. Le reste de la fenêtre reprend celle de
+   « Signaler un problème » (.report-form, .report-joined, .report-foot dans app.css). */
+
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.report-reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-row);
+  border: 1px solid var(--line-soft);
+  background: rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast),
+    border-color var(--dur-fast);
+}
+
+.report-reason:hover {
+  border-color: var(--line-strong);
+}
+
+.report-reason input {
+  flex: none;
+  margin: 3px 0 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--gold);
+}
+
+.report-reason > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.report-reason strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.report-reason .hint {
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.35;
+}
+
+.report-reason.is-picked {
+  border-color: rgba(226, 189, 110, 0.75);
+  background: linear-gradient(180deg, rgba(226, 189, 110, 0.2), rgba(226, 189, 110, 0.1));
+}
+
+.report-reason:has(input:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* L'avertissement de l'admin, lu une fois */
+.warning-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.warning-notice svg {
+  color: var(--gold);
+}
+
+.warning-notice p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.warning-notice .warning-text {
+  padding: 12px 14px;
+  border-radius: var(--radius-row);
+  background: var(--gold-tint);
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+}

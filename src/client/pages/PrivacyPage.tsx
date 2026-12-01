@@ -53,20 +53,30 @@ export function PrivacyPage() {
         </ul>
         <h3>Ce qui n'est pas gardé</h3>
         <ul>
-          <li>Les messages du chat disparaissent avec le salon.</li>
+          <li>
+            Les messages du chat disparaissent avec le salon, sauf les derniers, joints quand un joueur en signale un autre (voir
+            ci-dessous).
+          </li>
           <li>Les codes de connexion sont stockés sous forme chiffrée et expirent au bout de 10 minutes.</li>
         </ul>
         <h3>Modération</h3>
         <p>
-          L'administrateur du site, signalé par un badge ADMIN, peut renommer un pseudo, retirer une photo, fermer une table ou suspendre un
-          compte qui ne respecte pas les autres joueurs.
+          L'administrateur du site, signalé par un badge ADMIN, peut renommer un pseudo, retirer une photo, fermer une table, envoyer un
+          avertissement ou suspendre un compte qui ne respecte pas les autres joueurs.
+        </p>
+        <p>
+          Tu peux <strong>signaler un joueur</strong> depuis son profil. Le signalement garde la raison choisie, ton mot si tu en écris un,
+          votre dernière partie ensemble et, quand il part d'une table, cette table et les 15 derniers messages de son chat tels que tu les
+          as vus. Seul l'administrateur du site le lit ; le joueur signalé n'en sait rien et ne voit jamais qui l'a signalé. Les messages du
+          chat joints s'effacent au bout de 90 jours, le signalement et les avertissements au bout d'un an. Si tu supprimes ton compte, les
+          signalements qui te visent partent avec lui, et ceux que tu as envoyés restent, sans ton nom, jusqu'à leur effacement.
         </p>
         <h3>Où sont les données</h3>
         <p>Le site et sa base de données sont hébergés par Cloudflare. Les emails de connexion partent via Gmail.</p>
         <h3>Tes droits</h3>
         <p>
           Tu peux modifier ton profil ou <strong>supprimer ton compte</strong> à tout moment depuis la page « Mon compte » : tout est effacé
-          immédiatement.
+          immédiatement, sauf les signalements de joueurs que tu as envoyés, qui restent sans ton nom (voir « Modération »).
         </p>
       </article>
     </PageShell>
