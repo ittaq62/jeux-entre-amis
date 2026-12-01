@@ -969,6 +969,48 @@ describe("les arrêts de jeu se préparent sous nos yeux", () => {
     expect(measured).toBeGreaterThan(0);
   });
 
+  it("au coup de sifflet d'une faute, tout le monde s'arrête, humain compris, jusqu'au changement de plan", () => {
+    let seen = 0;
+    for (let s = 1; s <= 12 && seen < 3; s++) {
+      const m = createMatch(settings({ level: 3 }), teams, [{ id: "moi", team: 0 }], 600 + s);
+      toPlay(m);
+      // L'humain court tout le temps vers le but adverse (et le serveur ne doit plus l'écouter pendant l'arrêt)
+      const dir = attackDir(m, 0);
+      let foulAt = -1;
+      for (let i = 0; i < 30 * 60 * 5 && m.phase !== "over" && foulAt < 0; i++) {
+        setInput(m, "moi", dir, 0.3, true, false);
+        if (stepMatch(m).some((e) => e.k === "foul")) foulAt = m.t;
+      }
+      if (foulAt < 0) continue;
+      const cuts = m.cuts;
+      // Le temps de s'arrêter (quelques pas) : ensuite, plus personne ne bouge, le tireur non plus
+      for (let i = 0; i < Math.round(0.8 / DT); i++) {
+        setInput(m, "moi", dir, 0.3, true, false);
+        stepMatch(m);
+      }
+      expect(m.restart?.ready).toBe(false);
+      let prev = m.players.map((p) => [p.x, p.z] as const);
+      for (let i = 0; i < 400 && !m.restart?.ready; i++) {
+        setInput(m, "moi", dir, 0.3, true, false);
+        stepMatch(m);
+        if (m.restart?.ready) break;
+        for (const p of m.players) {
+          if (p.off || p.act === "down" || p.act === "slide" || p.act === "dive") continue;
+          expect(Math.hypot(p.x - prev[p.i]![0], p.z - prev[p.i]![1]), `joueur ${p.i} glisse encore`).toBeLessThan(0.02);
+        }
+        prev = m.players.map((p) => [p.x, p.z] as const);
+      }
+      // Le coup franc (ou le penalty) se monte d'un coup, au changement de plan : le tireur est au ballon
+      expect(m.restart?.ready).toBe(true);
+      expect(m.cuts).toBeGreaterThan(cuts);
+      const r = m.restart!;
+      const taker = m.players[r.taker]!;
+      expect(Math.hypot(taker.x - r.x, taker.z - r.z)).toBeLessThan(1.5);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
   it("l'exclu quitte le terrain à pied avant de disparaître", () => {
     let reds = 0;
     for (let s = 1; s <= 60 && reds < 2; s++) {

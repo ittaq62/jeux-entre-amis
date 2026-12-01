@@ -484,6 +484,8 @@ function beginRestart(m: Match, kind: RestartKind, team: Team, x: number, z: num
   m.phase = "restart";
   m.restart = { kind, team, x, z, taker: pickTaker(m, kind, team, x, z), ready: false, readyAt: m.t + delay, deadline: 0, direct };
   ev.push({ k: "restart", kind, team });
+  // Le ballon d'un coup franc est posé là où il repartira, le temps qu'on voie la faute
+  if (kind === "free") placeBall(m, x, z);
   if (walksIn(m)) walkIn(m);
 }
 
@@ -496,13 +498,23 @@ function wallFree(m: Match): boolean {
 }
 
 /**
- * Les remises en jeu qui se préparent sous les yeux du public (touche, six mètres, coup franc loin du but) : personne ne
- * se téléporte, le tireur va chercher le ballon. Les autres (corner, penalty, coup franc avec mur) se montent hors champ,
- * le temps d'un changement de plan.
+ * Les remises en jeu qui se préparent sous les yeux du public (touche, six mètres) : personne ne se téléporte, le tireur
+ * va chercher le ballon. Les autres (corner, penalty, coup franc) se montent hors champ, le temps d'un changement de
+ * plan ; sur une faute ou un hors-jeu, le jeu se fige d'abord au coup de sifflet (voir whistleStop).
  */
 function walksIn(m: Match): boolean {
   const r = m.restart;
-  return !!r && (r.kind === "throw" || r.kind === "goalkick" || (r.kind === "free" && !wallFree(m)));
+  return !!r && (r.kind === "throw" || r.kind === "goalkick");
+}
+
+/**
+ * Le coup de sifflet d'une faute ou d'un hors-jeu, jusqu'au changement de plan : tout le monde s'arrête là où il est,
+ * humains compris (avant, chacun continuait de courir vers là où il allait, ou trottinait vers sa place pendant qu'on
+ * regardait le joueur au sol)
+ */
+function whistleStop(m: Match): boolean {
+  const r = m.restart;
+  return m.phase === "restart" && !!r && !r.ready && (r.kind === "free" || r.kind === "penalty");
 }
 
 /** Là où se tient le tireur au moment de jouer */
@@ -617,10 +629,11 @@ function setUpRestart(m: Match) {
   } else if (r.kind === "goalkick") {
     // Les attaquants sortent de la surface en marchant (voir walkIn et keepDistance)
   } else if (r.kind === "free") {
+    // Au changement de plan : le tireur au ballon, les adversaires à 9 m 15 (voir keepDistance)
+    m.cuts++;
     const dGoal = Math.hypot(dir * HALF_L - r.x, r.z);
     // Le mur, sur la ligne du but, à 9 m 15
     if (wallFree(m)) {
-      m.cuts++;
       const ux = (dir * HALF_L - r.x) / dGoal;
       const uz = -r.z / dGoal;
       const wall = Math.min(4, theirs.length);
@@ -638,11 +651,11 @@ function setUpRestart(m: Match) {
       const lanes = [-8, 8, wallZ > 0 ? -13 : 13];
       ours.slice(0, 3).forEach((p, n) => stand(p, dir * (line - 0.7 - n * 0.6), clamp(wallZ + lanes[n]!, -BOX_HALF + 1, BOX_HALF - 1)));
     }
-    // Loin du but : les adversaires trop près reculent à pied (voir keepDistance)
+    // Loin du but, ensuite, celui qui revient trop près recule à pied (voir keepDistance)
   } else if (r.kind === "throw") {
     // Rien à replacer : les autres continuent de se démarquer
   }
-  keepDistance(m);
+  keepDistance(m, r.kind === "free");
   syncRestartHuman(m);
 }
 
@@ -685,13 +698,13 @@ function placeForPenalty(ours: Player[], theirs: Player[], dir: number) {
  * Pendant qu'une remise en jeu attend, chacun respecte les distances : 9 m 15 du ballon (2 m sur une touche),
  * hors de la surface au coup de pied de but et au penalty, chacun dans son camp à l'engagement. Humains compris.
  */
-function keepDistance(m: Match) {
+function keepDistance(m: Match, setUp = false) {
   const r = m.restart;
   if (!r || !r.ready || m.phase === "play") return;
   const foes = opponent(r.team);
-  // Ce qui se monte hors champ (corner, penalty, mur, engagement) se règle d'un coup ; le reste se fait à pied : celui
-  // qui est trop près repart de lui-même, un humain recule doucement
-  const snap = !walksIn(m);
+  // Ce qui se monte hors champ (corner, penalty, mur, engagement, et tout coup franc au changement de plan) se règle d'un
+  // coup ; le reste se fait à pied : celui qui est trop près repart de lui-même, un humain recule doucement
+  const snap = setUp || (!walksIn(m) && !(r.kind === "free" && !wallFree(m)));
   const pushOut = (p: Player, cx: number, cz: number, gap: number) => {
     const d = Math.hypot(p.x - cx, p.z - cz);
     if (d >= gap - 0.05) return;
@@ -974,6 +987,7 @@ function shootoutResult(m: Match, scored: boolean, ev: MatchEvent[]) {
 function stepPlayers(m: Match, ev: MatchEvent[]) {
   const live = m.phase === "play";
   const r = m.restart;
+  const stopped = whistleStop(m);
   for (const p of m.players) {
     if (p.off) {
       if ((p.leaveUntil ?? 0) > m.t) leaveField(m, p);
@@ -1031,6 +1045,12 @@ function stepPlayers(m: Match, ev: MatchEvent[]) {
       if (h && Math.hypot(h.mx, h.mz) > 0.3 && h.mx * dir > -0.1) p.h = Math.atan2(h.mz, h.mx);
       else faceTo(p, dir * HALF_L, 0);
       p.x = clamp(p.x, -HALF_L + 0.4, HALF_L - 0.4);
+      continue;
+    }
+
+    // Le coup de sifflet d'une faute ou d'un hors-jeu : chacun s'arrête en quelques pas, et ne repart qu'au changement de plan
+    if (stopped) {
+      steer(p, 0, 0, 0);
       continue;
     }
 

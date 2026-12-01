@@ -282,6 +282,11 @@ export class MatchRuntime {
   /** La dernière fois qu'il a touché au stick ou à un bouton, et si l'ordinateur mène son joueur pendant qu'il n'y touche pas */
   private inputAtMs = -Infinity;
   private assisting = false;
+  /**
+   * C'est le serveur qui mène son joueur : le jeu est figé au coup de sifflet (faute, hors-jeu), ou il va chercher tout
+   * seul le ballon d'une touche ou d'un six mètres. L'anticiper au stick le faisait glisser jusqu'à sa vraie place.
+   */
+  private serverLed = false;
   private shownFrames = 0;
   private jank = 0;
   private startedAt = performance.now();
@@ -745,7 +750,7 @@ export class MatchRuntime {
     }
     const p = this.pred;
     p.stam = stam;
-    if (this.receiving || this.autoHolding() || this.assisting) {
+    if (this.receiving || this.autoHolding() || this.assisting || this.serverLed) {
       // Il court seul vers le ballon (ou l'ordinateur le fait défendre pendant qu'on ne touche à rien) : on le garde prêt
       // à repartir du bon endroit, à la bonne vitesse
       p.x = x;
@@ -1073,7 +1078,10 @@ export class MatchRuntime {
       (hasBall
         ? idleMs > IDLE_CARRY * 1000 && now - this.ownerChangedAt > IDLE_CARRY * 1000
         : (foeHasIt || owner < 0) && idleMs > IDLE_ASSIST * 1000);
-    const following = this.receiving || autoHold || this.assisting;
+    const rs = this.view.restart;
+    this.serverLed =
+      active >= 0 && phase === "restart" && !!rs && !rs.ready && (rs.kind === "free" || rs.kind === "penalty" || rs.taker === active);
+    const following = this.receiving || autoHold || this.assisting || this.serverLed;
     const frozen = taking || holding || phase === "halftime" || phase === "over" || phase === "goal" || this.predBlocked || following;
     if (p && active === this.predFor) {
       this.acc += dt;
@@ -1218,6 +1226,7 @@ export class MatchRuntime {
         this.predFor === i &&
         !this.receiving &&
         !this.assisting &&
+        !this.serverLed &&
         !this.autoHolding() &&
         (act === "none" || act === "kick")
       ) {

@@ -841,7 +841,7 @@ export function CramponsMatch({
           <div className="cr-prompt is-quiet">
             {RESTART_LABEL[restart.kind]}
             <small>
-              {restart.ready
+              {restart.ready || restart.kind === "free" || restart.kind === "penalty"
                 ? `${view.teams[restart.team].short} · ${view.players[restart.taker]?.name ?? ""}`
                 : restart.taker === hud.active
                   ? "ton joueur va au ballon"
