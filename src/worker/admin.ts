@@ -1,3 +1,4 @@
+import type { UserFilter } from "../shared/admin.ts";
 import type { AdminGame, AdminUser, GameId } from "../shared/protocol.ts";
 import { playSince, summarizePlay, type AdminPlay, type PlayRow } from "../shared/adminPlay.ts";
 import type { UserRow } from "./auth.ts";
@@ -66,15 +67,16 @@ export async function playStats(db: D1Database, now = Date.now()): Promise<Admin
   return summarizePlay(results, since);
 }
 
-export async function recentGames(db: D1Database, limit = 12): Promise<AdminGame[]> {
+/** Les dernières parties terminées, de tous les jeux ou d'un seul */
+export async function recentGames(db: D1Database, limit = 12, game: GameId | null = null): Promise<AdminGame[]> {
   const { results } = await db
     .prepare(
       `SELECT g.id, g.game, g.variant, g.ended_at, g.rounds,
          (SELECT json_group_array(json_object('name', p.name, 'rank', p.rank, 'bot', p.is_bot))
             FROM game_players p WHERE p.game_id = g.id) AS players
-       FROM games g ORDER BY g.ended_at DESC LIMIT ?`,
+       FROM games g WHERE ?2 IS NULL OR g.game = ?2 ORDER BY g.ended_at DESC LIMIT ?1`,
     )
-    .bind(limit)
+    .bind(limit, game)
     .all<{ id: string; game: GameId; variant: string; ended_at: number; rounds: number; players: string }>();
   return results.map((r) => ({
     id: r.id,
@@ -88,16 +90,51 @@ export async function recentGames(db: D1Database, limit = 12): Promise<AdminGame
   }));
 }
 
-/** Sans recherche : les derniers venus sur le site. Sinon par pseudo ou email. */
-export async function findUsers(db: D1Database, query: string, online: Set<string>): Promise<AdminUser[]> {
+/** Ce que chaque filtre de la liste des joueurs garde, et dans quel ordre ; ?2 est la liste JSON des comptes en ligne */
+const FILTER_SQL: Record<UserFilter, { where: string; order: string }> = {
+  recent: { where: "1", order: "u.last_seen_at DESC" },
+  online: { where: "u.id IN (SELECT value FROM json_each(?2))", order: "u.last_seen_at DESC" },
+  new: { where: "u.pseudo IS NOT NULL", order: "u.created_at DESC" },
+  reported: {
+    where: "u.id IN (SELECT target_id FROM player_reports WHERE status = 'new')",
+    order: "(SELECT MAX(created_at) FROM player_reports WHERE target_id = u.id) DESC",
+  },
+  banned: { where: "u.banned_at IS NOT NULL", order: "u.banned_at DESC" },
+  admins: { where: "u.is_admin = 1", order: "u.last_seen_at DESC" },
+};
+
+/**
+ * La liste des joueurs : un filtre (les derniers venus par défaut), et par-dessus une recherche par pseudo ou email.
+ * Sans recherche, les 30 premiers ; avec, les 60 premiers.
+ */
+export async function findUsers(db: D1Database, query: string, online: Set<string>, filter: UserFilter = "recent"): Promise<AdminUser[]> {
   const q = query.trim().toLowerCase();
-  const statement = q
-    ? db
-        .prepare(`${USER_SELECT} WHERE u.pseudo LIKE ?1 ESCAPE '\\' OR u.email LIKE ?1 ESCAPE '\\' ORDER BY u.last_seen_at DESC LIMIT 40`)
-        .bind(`%${q.replace(/[\\%_]/g, "\\$&")}%`)
-    : db.prepare(`${USER_SELECT} ORDER BY u.last_seen_at DESC LIMIT 12`);
-  const { results } = await statement.all<AdminUserRow>();
-  return results.map((r) => toAdminUser(r, online));
+  const { where, order } = FILTER_SQL[filter];
+  const search = q ? "(u.pseudo LIKE ?1 ESCAPE '\\' OR u.email LIKE ?1 ESCAPE '\\')" : "?1 = ''";
+  const term = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : "";
+  // ?2 n'est lié que là où la requête s'en sert : SQLite refuse un paramètre de trop
+  const statement = db
+    .prepare(`${USER_SELECT} WHERE ${where} AND ${search} ORDER BY ${order} LIMIT ${q ? 60 : 30}`)
+    .bind(...(filter === "online" ? [term, JSON.stringify([...online])] : [term]));
+  try {
+    const { results } = await statement.all<AdminUserRow>();
+    return results.map((r) => toAdminUser(r, online));
+  } catch (err) {
+    // « Signalés » avant la migration 0015 : personne
+    if (filter === "reported" && err instanceof Error && /no such table/i.test(err.message)) return [];
+    throw err;
+  }
+}
+
+/** Les comptes demandés, dans l'ordre de la liste (ceux qui n'existent plus manquent) */
+export async function usersByIds(db: D1Database, ids: string[], online: Set<string>): Promise<AdminUser[]> {
+  if (ids.length === 0) return [];
+  const { results } = await db
+    .prepare(`${USER_SELECT} WHERE u.id IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(ids))
+    .all<AdminUserRow>();
+  const byId = new Map(results.map((r) => [r.id, toAdminUser(r, online)]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export async function findUser(db: D1Database, id: string, online: Set<string>): Promise<AdminUser | null> {

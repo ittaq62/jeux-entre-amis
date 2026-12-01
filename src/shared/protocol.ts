@@ -147,8 +147,10 @@ export interface AdminOverview {
   announcement: Announcement | null;
   /** Jeux (et tournée) encore en bêta : visibles seulement des admins et de leurs invités */
   betaGames: TableGame[];
-  /** Signalements encore « nouveau » : la pastille de l'onglet */
+  /** Bugs, problèmes et idées encore « nouveau » : la pastille de « Bugs et idées » */
   newReports: number;
+  /** Joueurs signalés encore à traiter : la pastille de « Modération » */
+  playerReports: number;
 }
 
 export type AdminUserAction =

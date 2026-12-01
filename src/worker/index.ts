@@ -68,6 +68,23 @@ import { sharedTableCode, shareTags, withShareTags } from "./share.ts";
 import { eveningFor } from "./evening.ts";
 import { openGames } from "./betaGames.ts";
 import { clientIp, encodeHeaderJson, sameOrigin } from "./util.ts";
+import { adminStats } from "./adminStats.ts";
+import {
+  addPlayerReport,
+  markWarningSeen,
+  ModerationUnavailable,
+  pendingPlayerReports,
+  playerSheet,
+  purgeModeration,
+  reportedPlayers,
+  saveAnnouncement,
+  sentAnnouncements,
+  settleReports,
+  unseenWarnings,
+} from "./moderation.ts";
+import { isUserFilter } from "../shared/admin.ts";
+import type { AdminStats } from "../shared/adminStats.ts";
+import { PLAYER_REPORT_BODY_MAX, readPlayerReport, readWarning, type ModerationAction } from "../shared/playerReport.ts";
 
 export { GameRoom } from "./room.ts";
 export { NavalRoom } from "./navalRoom.ts";
@@ -637,6 +654,58 @@ app.post("/reports", withSession, withProfile, async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Signaler un joueur. L'auteur est le compte de la session ; la table et la dernière partie jouée ensemble, c'est le
+ * serveur qui les lit. Une fois par joueur et par table (ou par jour depuis un profil) : un second envoi répond pareil,
+ * sans rien ajouter. Le joueur signalé n'en sait rien.
+ */
+app.post("/player-reports", withSession, withProfile, async (c) => {
+  const text = await c.req.text();
+  if (text.length > PLAYER_REPORT_BODY_MAX) return c.json({ error: "C'est trop long." }, 413);
+  let body: unknown = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // Lu comme un signalement vide : l'erreur dit ce qui manque
+  }
+  const read = readPlayerReport(body);
+  if ("error" in read) return c.json({ error: read.error }, 400);
+  const { report } = read;
+  const [table, targetRoom] = await Promise.all([
+    report.roomCode ? hub(c).getRoom(report.roomCode) : Promise.resolve(null),
+    hub(c).userRoom(report.targetId),
+  ]);
+  try {
+    const result = await addPlayerReport(c.env.DB, c.get("user").id, report, { table, targetRoom });
+    switch (result) {
+      case "self":
+        return c.json({ error: "Tu ne peux pas te signaler toi-même." }, 400);
+      case "unknown":
+        return c.json({ error: "Ce joueur n'existe plus." }, 404);
+      case "limit":
+        return c.json({ error: "Tu as déjà envoyé beaucoup de signalements aujourd'hui. Réessaie demain." }, 429);
+      case "duplicate":
+        return c.json({ ok: true, already: true });
+      case "added":
+        return c.json({ ok: true });
+    }
+  } catch (err) {
+    if (err instanceof ModerationUnavailable)
+      return c.json({ error: "Le signalement d'un joueur n'est pas encore ouvert. Réessaie plus tard." }, 503);
+    throw err;
+  }
+});
+
+/** Les avertissements de l'admin pas encore lus */
+app.get("/warnings", withSession, withProfile, async (c) => c.json({ warnings: await unseenWarnings(c.env.DB, c.get("user").id) }));
+
+app.post("/warnings/:id/seen", withSession, withProfile, async (c) => {
+  const id = Number(param(c, "id"));
+  if (!Number.isSafeInteger(id) || id <= 0) return c.json({ error: "Avertissement introuvable." }, 404);
+  await markWarningSeen(c.env.DB, c.get("user").id, id);
+  return c.json({ ok: true });
+});
+
 // ---------------------------------------------------------------------------
 // Administration
 // ---------------------------------------------------------------------------
@@ -657,24 +726,72 @@ async function cutOff(c: Ctx, userId: string, reason: string) {
   if (room) await (await roomStub(c, room.code)).adminKick(userId);
 }
 
+/** Suspend un compte : plus de session, coupé de partout. Renvoie ce qui l'empêche, ou null. */
+async function suspend(c: Ctx, target: UserRow, rawReason: unknown): Promise<string | null> {
+  if (target.id === c.get("user").id) return "Tu ne peux pas suspendre ton propre compte.";
+  if (isAdmin(target)) return "Retire-lui d'abord le rôle d'admin.";
+  const reason = typeof rawReason === "string" ? rawReason.trim().slice(0, BAN_REASON_MAX) || null : null;
+  const db = c.env.DB;
+  await db.batch([
+    db.prepare("UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?").bind(Date.now(), reason, target.id),
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id),
+  ]);
+  await cutOff(c, target.id, BANNED_MESSAGE);
+  return null;
+}
+
+/** Les tables ouvertes, et celles terminées depuis moins d'une demi-heure */
+const visibleRooms = <T extends { status: string; updatedAt: number }>(rooms: T[]) =>
+  rooms.filter((r) => r.status !== "finished" || Date.now() - r.updatedAt < 30 * 60_000);
+
 /** À quoi on joue : les parties des huit dernières semaines, par jeu et par semaine */
 app.get("/admin/play", withSession, withAdmin, async (c) => c.json(await playStats(c.env.DB)));
 
 app.get("/admin/overview", withSession, withAdmin, async (c) => {
-  const [counts, snapshot, games, announcement] = await Promise.all([
+  const [counts, snapshot, games, announcement, playerReports] = await Promise.all([
     siteCounts(c.env.DB),
     hub(c).adminSnapshot(),
     recentGames(c.env.DB),
     hub(c).currentAnnouncement(),
+    pendingPlayerReports(c.env.DB),
   ]);
   return c.json({
     ...counts,
     online: snapshot.online.length,
-    rooms: snapshot.rooms.filter((r) => r.status !== "finished" || Date.now() - r.updatedAt < 30 * 60_000),
+    rooms: visibleRooms(snapshot.rooms),
     recentGames: games,
     announcement,
     betaGames: await betaGames(c.env.DB),
+    playerReports,
   } satisfies AdminOverview);
+});
+
+/** Les statistiques des trente derniers jours, et « en ce moment » */
+app.get("/admin/stats", withSession, withAdmin, async (c) => {
+  const [stats, snapshot, counts, playerReports] = await Promise.all([
+    adminStats(c.env.DB),
+    hub(c).adminSnapshot(),
+    siteCounts(c.env.DB),
+    pendingPlayerReports(c.env.DB),
+  ]);
+  const open = snapshot.rooms.filter((r) => r.status !== "finished");
+  return c.json({
+    ...stats,
+    now: {
+      online: snapshot.online.length,
+      tables: open.length,
+      seated: open.reduce((n, r) => n + r.humans, 0),
+      reports: counts.newReports,
+      playerReports,
+    },
+  } satisfies AdminStats);
+});
+
+/** Les dernières parties terminées, d'un jeu (?game=) ou de tous */
+app.get("/admin/recent-games", withSession, withAdmin, async (c) => {
+  const game = c.req.query("game") ?? null;
+  if (game !== null && !isGame(game)) return c.json({ error: "Jeu inconnu." }, 400);
+  return c.json({ games: await recentGames(c.env.DB, 40, game) });
 });
 
 async function betaGames(db: D1Database): Promise<TableGame[]> {
@@ -693,7 +810,52 @@ app.post("/admin/games", withSession, withAdmin, async (c) => {
 });
 
 app.get("/admin/users", withSession, withAdmin, async (c) => {
-  return c.json({ users: await findUsers(c.env.DB, c.req.query("q") ?? "", await onlineUsers(c)) });
+  const filter = c.req.query("filter");
+  return c.json({
+    users: await findUsers(c.env.DB, c.req.query("q") ?? "", await onlineUsers(c), isUserFilter(filter) ? filter : "recent"),
+  });
+});
+
+/** La fiche d'un joueur : son compte, sa table du moment, ses parties, ses signalements, ses avertissements */
+app.get("/admin/users/:id", withSession, withAdmin, async (c) => {
+  const id = param(c, "id");
+  const [online, room] = await Promise.all([onlineUsers(c), hub(c).userRoom(id)]);
+  const sheet = await playerSheet(c.env.DB, id, online, room);
+  if (!sheet) return c.json({ error: "Compte introuvable." }, 404);
+  return c.json(sheet);
+});
+
+/** Les joueurs signalés : ceux qui ont des signalements à traiter (?all=1 : aussi ceux déjà traités) */
+app.get("/admin/moderation", withSession, withAdmin, async (c) => {
+  await purgeModeration(c.env.DB);
+  return c.json({ players: await reportedPlayers(c.env.DB, await onlineUsers(c), c.req.query("all") === "1") });
+});
+
+/** Classer les signalements d'un joueur, l'avertir (il lira le message à sa prochaine visite) ou le suspendre */
+app.post("/admin/moderation/:id", withSession, withAdmin, async (c) => {
+  const id = param(c, "id");
+  const target = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(id).first<UserRow>();
+  if (!target) return c.json({ error: "Compte introuvable." }, 404);
+  const body = await c.req.json<{ action?: unknown; message?: unknown; reason?: unknown }>().catch(() => null);
+  let action: ModerationAction;
+  if (body?.action === "dismiss") action = { action: "dismiss" };
+  else if (body?.action === "warn") {
+    const message = readWarning(body.message);
+    if (!message) return c.json({ error: "Écris le message qu'il lira (quelques mots au moins)." }, 400);
+    action = { action: "warn", message };
+  } else if (body?.action === "ban") action = { action: "ban" };
+  else return c.json({ error: "Action inconnue." }, 400);
+  if (action.action === "ban") {
+    const problem = await suspend(c, target, body?.reason);
+    if (problem) return c.json({ error: problem }, 400);
+  }
+  try {
+    await settleReports(c.env.DB, id, action, c.get("user").pseudo ?? "L'admin");
+  } catch (err) {
+    if (err instanceof ModerationUnavailable) return c.json({ error: "La modération n'est pas encore ouverte (migration 0015)." }, 503);
+    throw err;
+  }
+  return c.json({ user: await findUser(c.env.DB, id, await onlineUsers(c)) });
 });
 
 app.post("/admin/users/:id", withSession, withAdmin, async (c) => {
@@ -755,14 +917,8 @@ app.post("/admin/users/:id", withSession, withAdmin, async (c) => {
         .run();
       break;
     case "ban": {
-      if (id === me.id) return c.json({ error: "Tu ne peux pas suspendre ton propre compte." }, 400);
-      if (isAdmin(target)) return c.json({ error: "Retire-lui d'abord le rôle d'admin." }, 400);
-      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, BAN_REASON_MAX) || null : null;
-      await db.batch([
-        db.prepare("UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?").bind(Date.now(), reason, id),
-        db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
-      ]);
-      await cutOff(c, id, BANNED_MESSAGE);
+      const problem = await suspend(c, target, body.reason);
+      if (problem) return c.json({ error: problem }, 400);
       break;
     }
     case "unban":
@@ -818,8 +974,13 @@ app.post("/admin/announce", withSession, withAdmin, async (c) => {
   const body = await c.req.json<{ text?: unknown }>().catch(() => ({}) as { text?: unknown });
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim().slice(0, ANNOUNCE_MAX) : "";
   if (!text) return c.json({ error: "Écris d'abord ton message." }, 400);
-  return c.json({ announcement: await hub(c).announce(text, c.get("user").pseudo ?? "L'admin") });
+  const announcement = await hub(c).announce(text, c.get("user").pseudo ?? "L'admin");
+  await saveAnnouncement(c.env.DB, announcement.text, announcement.from, announcement.at);
+  return c.json({ announcement });
 });
+
+/** Les annonces déjà envoyées, les plus récentes d'abord */
+app.get("/admin/announcements", withSession, withAdmin, async (c) => c.json({ announcements: await sentAnnouncements(c.env.DB) }));
 
 app.delete("/admin/announce", withSession, withAdmin, async (c) => {
   await hub(c).clearAnnouncement();
