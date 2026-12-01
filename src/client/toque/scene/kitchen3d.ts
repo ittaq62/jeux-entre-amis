@@ -8,7 +8,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Cell, crateGood, walkable, type Kitchen } from "../../../shared/games/toque/kitchens.ts";
 import type { FoodKit } from "./food3d.ts";
-import { floorTexture, iceTexture, topTexture, wallTexture, type Keep } from "./textures.ts";
+import { canvasTexture, floorTexture, iceTexture, topTexture, wallTexture, type Keep } from "./textures.ts";
 import type { Theme } from "./themes.ts";
 
 /** La hauteur des plans de travail */
@@ -28,6 +28,9 @@ export interface StationFx {
   glow?: THREE.Mesh;
   oil?: THREE.Mesh;
   water?: THREE.Mesh;
+  /** Le passe : l'anneau lumineux où se pose l'assiette, et le tapis devant */
+  ring?: THREE.Mesh;
+  mat?: THREE.Mesh;
   /** La hauteur où se pose ce qu'on y met */
   seat: number;
   /** Le côté d'où l'on s'en sert (vers le sol voisin) : un angle autour de la verticale */
@@ -93,6 +96,46 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
   const woodMat = keep(new THREE.MeshStandardMaterial({ color: "#c08a50", roughness: 0.7 }));
   const crateMat = keep(new THREE.MeshStandardMaterial({ color: "#b98a54", roughness: 0.85 }));
   const brickMat = keep(new THREE.MeshStandardMaterial({ color: "#b0583a", roughness: 0.9 }));
+  // Le passe : sa laque rouge, ses lampes, son anneau, son tapis
+  const lampGlow = keep(new THREE.MeshBasicMaterial({ color: "#ffd27a", toneMapped: false }));
+  const passRing = new THREE.MeshBasicMaterial({
+    color: "#ffd36a",
+    transparent: true,
+    opacity: 0.85,
+    toneMapped: false,
+    depthWrite: false,
+  });
+  keep(passRing);
+  const passMatMat = keep(
+    new THREE.MeshStandardMaterial({
+      map: canvasTexture(keep, 256, 208, (g, w, h) => {
+        // Un tapis de caoutchouc sombre, bordé de jaune, trois chevrons qui pointent vers le passe (le haut de la toile)
+        g.fillStyle = "#2a2420";
+        g.beginPath();
+        g.roundRect(4, 4, w - 8, h - 8, 22);
+        g.fill();
+        g.strokeStyle = "#f2c14a";
+        g.lineWidth = 10;
+        g.beginPath();
+        g.roundRect(14, 14, w - 28, h - 28, 16);
+        g.stroke();
+        g.fillStyle = "#f2c14a";
+        for (const y of [52, 104, 156]) {
+          g.beginPath();
+          g.moveTo(w / 2, y - 30);
+          g.lineTo(w / 2 + 62, y + 12);
+          g.lineTo(w / 2 + 40, y + 12);
+          g.lineTo(w / 2, y - 14);
+          g.lineTo(w / 2 - 40, y + 12);
+          g.lineTo(w / 2 - 62, y + 12);
+          g.closePath();
+          g.fill();
+        }
+      }),
+      roughness: 0.9,
+      transparent: true,
+    }),
+  );
 
   // Le sol : une plaque par case de sol, fondues par morceau et par matière
   const floors: THREE.BufferGeometry[][] = sections.map(() => []);
@@ -106,6 +149,9 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
   const bricks: THREE.BufferGeometry[][] = sections.map(() => []);
   const walls: THREE.BufferGeometry[][] = sections.map(() => []);
   const brassTops: THREE.BufferGeometry[][] = sections.map(() => []);
+  const brassBits: THREE.BufferGeometry[][] = sections.map(() => []);
+  const passFronts: THREE.BufferGeometry[][] = sections.map(() => []);
+  const passLamps: THREE.BufferGeometry[][] = sections.map(() => []);
   const at = (geo: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) => {
     if (ry) geo.rotateY(ry);
     geo.translate(x, y, z);
@@ -319,30 +365,56 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
         break;
       }
       case Cell.Pass: {
-        // Le passe : un dessus de cuivre, la sonnette, et la lampe chauffante au-dessus
+        // Le passe, le même dans toutes les cuisines et fait pour sauter aux yeux : un meuble rouge laqué à liseré d'or,
+        // un dessus de cuivre, un portique de lampes chauffantes qui éclaire l'endroit où poser l'assiette (un anneau
+        // doré qui respire), la sonnette, et devant, sur le sol, un tapis à chevrons qui pointe vers lui
         brassTops[sec]!.push(at(box(1.0, 0.05, 1.0, 0.012), x, COUNTER_H + 0.005, z));
+        const side = Math.cos(face);
+        const sideZ = -Math.sin(face);
+        // La façade laquée, vers la salle de la cuisine
+        passFronts[sec]!.push(at(box(0.9, COUNTER_H - 0.14, 0.03, 0.01), x + fdx * 0.48, (COUNTER_H - 0.05) / 2, z + fdz * 0.48, face));
+        // Le portique : deux montants au fond, une traverse, deux lampes
+        const bx = x - fdx * 0.36;
+        const bz = z - fdz * 0.36;
+        for (const k of [-1, 1])
+          brassBits[sec]!.push(
+            at(new THREE.CylinderGeometry(0.022, 0.022, 0.82, 10), bx + side * 0.42 * k, COUNTER_H + 0.41, bz + sideZ * 0.42 * k),
+          );
+        const bar = new THREE.CylinderGeometry(0.03, 0.03, 0.9, 10).rotateZ(Math.PI / 2).rotateY(face);
+        brassBits[sec]!.push(at(bar, bx, COUNTER_H + 0.82, bz));
+        for (const k of [-0.22, 0.22]) {
+          const lx = bx + side * k + fdx * 0.12;
+          const lz = bz + sideZ * k + fdz * 0.12;
+          passLamps[sec]!.push(at(new THREE.ConeGeometry(0.11, 0.13, 14, 1, true), lx, COUNTER_H + 0.74, lz));
+          const bulb = new THREE.Mesh(keep(new THREE.SphereGeometry(0.045, 10, 8)), lampGlow);
+          bulb.position.set(lx, COUNTER_H + 0.69, lz);
+          sg.add(bulb);
+          brassBits[sec]!.push(at(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 5), lx, COUNTER_H + 0.79, lz));
+        }
+        // L'anneau où poser l'assiette, lumineux
+        const ring = new THREE.Mesh(keep(new THREE.RingGeometry(0.27, 0.34, 40).rotateX(-Math.PI / 2)), keep(passRing.clone()));
+        ring.position.set(x + fdx * 0.04, COUNTER_H + 0.034, z + fdz * 0.04);
+        ring.renderOrder = 2;
+        sg.add(ring);
+        fx.ring = ring;
+        // La sonnette, dans un coin
         const bell = new THREE.Group();
-        const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(0.07, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), brassMat);
-        const foot = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 14)), darkMat);
-        const knob = new THREE.Mesh(keep(new THREE.SphereGeometry(0.018, 8, 6)), brassMat);
-        knob.position.y = 0.075;
+        const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(0.075, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), brassMat);
+        const foot = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 14)), darkMat);
+        const knob = new THREE.Mesh(keep(new THREE.SphereGeometry(0.02, 8, 6)), brassMat);
+        knob.position.y = 0.08;
         bell.add(dome, foot, knob);
-        bell.position.set(x - fdx * 0.32 + Math.cos(face) * 0.3, COUNTER_H + 0.04, z - fdz * 0.32 - Math.sin(face) * 0.3);
+        bell.position.set(x - fdx * 0.1 + side * 0.36, COUNTER_H + 0.04, z - fdz * 0.1 + sideZ * 0.36);
         sg.add(bell);
         fx.glow = dome;
-        const lamp = new THREE.Mesh(
-          keep(new THREE.ConeGeometry(0.16, 0.16, 14, 1, true)),
-          keep(new THREE.MeshStandardMaterial({ color: "#c83a2a", roughness: 0.4, metalness: 0.4, side: THREE.DoubleSide })),
-        );
-        lamp.position.set(x - fdx * 0.1, COUNTER_H + 0.95, z - fdz * 0.1);
-        sg.add(lamp);
-        const bulb = new THREE.Mesh(
-          keep(new THREE.SphereGeometry(0.06, 10, 8)),
-          keep(new THREE.MeshBasicMaterial({ color: "#ffb060", toneMapped: false })),
-        );
-        bulb.position.set(x - fdx * 0.1, COUNTER_H + 0.88, z - fdz * 0.1);
-        sg.add(bulb);
-        steels[sec]!.push(at(new THREE.CylinderGeometry(0.01, 0.01, 0.6, 5), x - fdx * 0.1, COUNTER_H + 1.3, z - fdz * 0.1));
+        // Le tapis devant, sur la case où l'on se tient pour servir
+        const mat = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.86, 0.7).rotateX(-Math.PI / 2)), passMatMat);
+        mat.rotation.y = face;
+        mat.position.set(x + fdx * 0.92, 0.006, z + fdz * 0.92);
+        mat.renderOrder = 1;
+        mat.receiveShadow = true;
+        sg.add(mat);
+        fx.mat = mat;
         fx.seat = COUNTER_H + 0.03;
         break;
       }
@@ -386,7 +458,19 @@ export function buildKitchen3D(k: Kitchen, theme: Theme, kit: FoodKit, keep: Kee
   fused(woods, woodMat, [true, true]);
   fused(crates, crateMat, [true, true]);
   fused(bricks, brickMat, [true, true]);
-  fused(brassTops, keep(new THREE.MeshStandardMaterial({ color: "#c89a50", roughness: 0.35, metalness: 0.8 })), [true, true]);
+  fused(brassTops, keep(new THREE.MeshStandardMaterial({ color: "#d9a850", roughness: 0.32, metalness: 0.8 })), [true, true]);
+  fused(brassBits, brassMat, [true, false]);
+  fused(
+    passFronts,
+    keep(
+      new THREE.MeshStandardMaterial({ color: "#c0392b", roughness: 0.35, metalness: 0.1, emissive: "#5a0e08", emissiveIntensity: 0.35 }),
+    ),
+    [false, true],
+  );
+  fused(passLamps, keep(new THREE.MeshStandardMaterial({ color: "#1f3a34", roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide })), [
+    true,
+    false,
+  ]);
   if (walls.some((w) => w.length > 0)) {
     const wallMat = keep(new THREE.MeshStandardMaterial({ color: theme.wall ? "#d8cfc0" : "#8a6a48", roughness: 0.8 }));
     fused(walls, wallMat, [true, true]);

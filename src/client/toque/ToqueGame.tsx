@@ -3,7 +3,7 @@ import { RECIPES } from "../../shared/games/toque/food.ts";
 import { CART_WARN, GUST_WARN, cart, gust, tangage } from "../../shared/games/toque/hazards.ts";
 import { buildKitchen, Cell, KITCHENS, type KitchenId } from "../../shared/games/toque/kitchens.ts";
 import { MODE_NAMES, type ToqueClientMessage, type ToqueRoomView } from "../../shared/games/toque/net.ts";
-import { FPS, serviceTime, type ToqueEvent, type World } from "../../shared/games/toque/sim.ts";
+import { FPS, serviceTime, type Order, type ToqueEvent, type World } from "../../shared/games/toque/sim.ts";
 import { TOUR_TEAM_COLORS } from "../../shared/tour.ts";
 import type { StarAwardResult } from "../../shared/stars.ts";
 import { Icon } from "../components/Icon.tsx";
@@ -18,8 +18,9 @@ import { nextFrame } from "../lib/prepare.ts";
 import { unlockAudio } from "../lib/sound.ts";
 import { useTourBridge } from "../tour/bridge.ts";
 import { Cinematic, arrivalSeen, markArrivalSeen } from "./Cinematic.tsx";
-import { DishIcon } from "./FoodIcon.tsx";
+import { DishIcon, RecipeSteps } from "./FoodIcon.tsx";
 import { ToqueMusic } from "./music.ts";
+import { sayRecipe } from "./recipeCard.ts";
 import { ToqueRuntime, type HudState } from "./runtime.ts";
 import type { ChefDress } from "./scene/KitchenScene.ts";
 import { KitchenSound } from "./sfx.ts";
@@ -157,21 +158,66 @@ function TouchButton({
   );
 }
 
-/** Un bon de commande : le plat, son nom, et le temps qui file (vert, puis jaune, puis rouge qui clignote) */
-function Ticket({ recipe, left, oldest }: { recipe: keyof typeof RECIPES; left: number; oldest: boolean }) {
+/**
+ * Un bon de commande : le plat dressé, son nom en entier, sa recette en images (chaque ingrédient, combien il en faut,
+ * le couteau s'il se coupe, puis le poste où il cuit), et le temps qui file (vert, puis jaune, puis rouge qui tremble).
+ * Un bon qui part s'envole tamponné « Servi » ou tombe barré « Raté ».
+ */
+export function Ticket({
+  recipe,
+  left,
+  oldest,
+  leaving,
+  compact,
+}: {
+  recipe: keyof typeof RECIPES;
+  left: number;
+  oldest: boolean;
+  leaving: "served" | "missed" | null;
+  compact: boolean;
+}) {
   const r = RECIPES[recipe];
   const k = Math.max(0, Math.min(1, left));
   const color = k > 0.5 ? "#5ac85a" : k > 0.25 ? "#f2c24a" : "#e0412f";
+  const late = !leaving && k <= 0.25;
   return (
-    <li className={`tq-ticket ${k <= 0.25 ? "is-late" : ""} ${oldest ? "is-oldest" : ""}`}>
-      <DishIcon recipe={recipe} size={46} />
-      <span className="tq-ticket-name">{r.name}</span>
-      <span className="tq-ticket-time">
-        <span style={{ width: `${k * 100}%`, background: color }} />
+    <li
+      className={`tq-ticket ${late ? "is-late" : ""} ${oldest && !leaving ? "is-oldest" : ""} ${leaving ? `is-${leaving}` : ""}`}
+      aria-label={`${r.name} : ${sayRecipe(recipe)}`}
+    >
+      <span className="tq-ticket-head">
+        <DishIcon recipe={recipe} size={compact ? 28 : 36} />
+        <span className="tq-ticket-name">{r.name}</span>
       </span>
+      <RecipeSteps recipe={recipe} size={compact ? 17 : 21} className="tq-ticket-steps" />
+      <span className="tq-ticket-time">
+        <span style={{ width: `${(leaving ? 0 : k) * 100}%`, background: color }} />
+      </span>
+      {leaving && (
+        <span className="tq-ticket-stamp" aria-hidden="true">
+          {leaving === "served" ? "Servi" : "Raté"}
+        </span>
+      )}
     </li>
   );
 }
+
+/** Une requête média suivie (les bons se font plus petits au téléphone) */
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const m = window.matchMedia?.(query);
+    if (!m) return;
+    const tell = () => setOn(m.matches);
+    tell();
+    m.addEventListener("change", tell);
+    return () => m.removeEventListener("change", tell);
+  }, [query]);
+  return on;
+}
+
+/** Le temps qu'un bon met à partir (servi ou raté), en millisecondes */
+const LEAVE_MS = 900;
 
 /** Les points d'un plat servi qui montent au-dessus du passe */
 interface Floating {
@@ -230,6 +276,45 @@ function hazardAnnounce(w: World): string | null {
   void GUST_WARN;
 }
 
+/**
+ * Les bons à afficher : ceux en cours, et ceux qui viennent de partir (le temps de leur sortie), chacun à sa place
+ * d'arrivée. Parti avant l'heure : servi ; à l'heure : raté.
+ */
+function useLeavingTickets(
+  orders: readonly Order[] | null,
+  frame: number,
+  key: string,
+): { order: Order; leaving: "served" | "missed" | null }[] {
+  const last = useRef<{ key: string; orders: readonly Order[] }>({ key, orders: [] });
+  const leaving = useRef(new Map<number, { order: Order; kind: "served" | "missed"; until: number }>());
+  const [, wake] = useState(0);
+  if (last.current.key !== key) {
+    last.current = { key, orders: [] };
+    leaving.current.clear();
+  }
+  const now = performance.now();
+  if (orders) {
+    const ids = new Set(orders.map((o) => o.id));
+    for (const o of last.current.orders)
+      if (!ids.has(o.id) && !leaving.current.has(o.id))
+        leaving.current.set(o.id, { order: o, kind: frame < o.until - 2 ? "served" : "missed", until: now + LEAVE_MS });
+    last.current.orders = orders;
+  }
+  for (const [id, l] of leaving.current) if (l.until <= now) leaving.current.delete(id);
+  // Une dernière mise à jour quand le dernier bon a fini de partir (si plus rien d'autre ne bouge)
+  const next = Math.min(Infinity, ...[...leaving.current.values()].map((l) => l.until));
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const t = window.setTimeout(() => wake((n) => n + 1), Math.max(0, next - performance.now()) + 20);
+    return () => window.clearTimeout(t);
+  }, [next]);
+  const all = [
+    ...(orders ?? []).map((order) => ({ order, leaving: null })),
+    ...[...leaving.current.values()].map((l) => ({ order: l.order, leaving: l.kind })),
+  ];
+  return all.sort((a, b) => a.order.id - b.order.id);
+}
+
 export function ToqueGame({
   room,
   send,
@@ -252,6 +337,7 @@ export function ToqueGame({
   stars: StarAwardResult | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLElement>(null);
   const runtime = useRef<ToqueRuntime | null>(null);
   const sound = useRef<KitchenSound | null>(null);
   const music = useRef<ToqueMusic | null>(null);
@@ -260,6 +346,7 @@ export function ToqueGame({
   const [help, setHelp] = useState(false);
   const [floats, setFloats] = useState<Floating[]>([]);
   const [touch, setTouch] = useState(() => window.matchMedia?.("(pointer: coarse)").matches ?? false);
+  const compact = useMedia("(max-width: 560px), (max-height: 460px)");
   const bridge = useTourBridge();
   const view = room.toque!;
   const kitchen = view.kitchen as KitchenId;
@@ -365,6 +452,23 @@ export function ToqueGame({
     runtime.current?.setView(view);
   }, [view]);
 
+  // En duel, sa caméra cadre sa propre cuisine (un spectateur voit les deux)
+  const focusTeam = view.duel && seated ? view.owners[myOwner]!.team : null;
+  useEffect(() => {
+    runtime.current?.scene.setFocusTeam(focusTeam);
+  }, [focusTeam, matchKey, prep.done]);
+
+  // La cuisine se cadre sous le haut de l'écran (les bons, l'horloge) : on lui dit jusqu'où il descend
+  useEffect(() => {
+    const el = top.current;
+    if (!el) return;
+    const tell = () => runtime.current?.scene.setTopInset(el.getBoundingClientRect().bottom);
+    tell();
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [matchKey, prep.done]);
+
   useEffect(() => {
     runtime.current?.setDresses(dressRef.current);
   }, [dressKey]);
@@ -407,6 +511,7 @@ export function ToqueGame({
   const starsNow = t ? (t.score >= goals[2] ? 3 : t.score >= goals[1] ? 2 : t.score >= goals[0] ? 1 : 0) : 0;
   const mult = t ? Math.max(1, Math.min(4, t.streak)) : 1;
   const oldest = t && t.orders.length > 0 ? Math.min(...t.orders.map((o) => o.at)) : -1;
+  const tickets = useLeavingTickets(t?.orders ?? null, w?.frame ?? 0, `${matchKey}:${team}`);
   const theme = def.theme;
 
   return (
@@ -443,14 +548,16 @@ export function ToqueGame({
       )}
       <FirstSecondsPanel />
 
-      <header className="tq-top">
+      <header className="tq-top" ref={top}>
         <ol className="tq-orders" aria-label="Les commandes">
-          {t?.orders.map((o) => (
+          {tickets.map(({ order: o, leaving }) => (
             <Ticket
               key={o.id}
               recipe={o.r}
               left={(o.until - (w?.frame ?? 0)) / Math.max(1, o.until - o.at)}
-              oldest={o.at === oldest && t.orders.length > 1}
+              oldest={o.at === oldest && (t?.orders.length ?? 0) > 1}
+              leaving={leaving}
+              compact={compact}
             />
           ))}
         </ol>
@@ -475,6 +582,14 @@ export function ToqueGame({
             </div>
           )}
           <div className="tq-buttons">
+            <button
+              className="btn btn-sm btn-ghost tq-icon-btn tq-help-btn"
+              onClick={() => (setHelp(true), setMenu(false))}
+              aria-label="Comment jouer et les recettes"
+              title="Comment jouer et les recettes"
+            >
+              ?
+            </button>
             <button className="btn btn-sm btn-ghost tq-icon-btn" onClick={onOpenChat} aria-label="Discussion">
               <Icon name="chat" size={18} />
               {unread > 0 && <span className="tq-unread">{unread}</span>}
@@ -527,7 +642,7 @@ export function ToqueGame({
             </button>
           )}
           <button className="menu-item" onClick={() => (setHelp(true), setMenu(false))}>
-            <Icon name="info" size={18} /> Comment jouer
+            <Icon name="info" size={18} /> Comment jouer et les recettes
           </button>
           <MenuSound />
           <ReportButton

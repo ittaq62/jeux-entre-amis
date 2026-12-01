@@ -44,30 +44,35 @@
 .tq-orders {
   display: flex;
   flex: 1;
+  align-items: flex-start;
   min-width: 0;
-  gap: 6px;
+  /* La place des bons est gardée même sans bon : la cuisine ne bouge pas quand ils arrivent */
+  min-height: 112px;
+  gap: 8px;
   margin: 0;
-  padding: 0;
+  padding: 4px 0 0;
   list-style: none;
-  overflow: hidden;
 }
 
-/* Un bon de commande : le papier qui pend, le plat dessiné, le temps qui file */
+/* Un bon de commande : le papier qui pend à sa pince, le plat dressé, son nom en entier, sa recette, le temps qui file */
 .tq-ticket {
   position: relative;
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  width: 84px;
-  flex: none;
-  padding: 6px 6px 7px;
-  border-radius: 4px 4px 9px 9px;
-  background: var(--tq-paper);
+  align-items: stretch;
+  gap: 4px;
+  min-width: 96px;
+  max-width: 196px;
+  padding: 7px 7px 6px;
+  border-radius: 4px 4px 10px 10px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 13px, rgba(120, 90, 50, 0.07) 13px 14px),
+    linear-gradient(180deg, #fffaf0, var(--tq-paper, #fbf5e6));
   color: var(--tq-ink);
   box-shadow:
     0 2px 0 rgba(0, 0, 0, 0.15),
-    0 8px 16px -8px rgba(0, 0, 0, 0.7);
+    0 10px 18px -8px rgba(0, 0, 0, 0.75);
   transform-origin: 50% 0;
   animation: tq-ticket-in 0.42s var(--ease-out) both;
 }
@@ -86,32 +91,45 @@
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
 }
 
+/* Le plus ancien (celui à servir d'abord pour l'enchaînement) */
 .tq-ticket.is-oldest {
-  outline: 2px solid var(--tq-accent);
+  outline: 3px solid var(--tq-accent);
   outline-offset: 1px;
 }
 
+/* Bientôt raté : le bord rougeoie (le texte reste droit, pour rester lisible) */
 .tq-ticket.is-late {
+  outline: 3px solid #e0412f;
+  outline-offset: 1px;
   animation:
     tq-ticket-in 0.42s var(--ease-out) both,
-    tq-ticket-shake 0.9s ease-in-out infinite;
+    tq-ticket-late 0.8s ease-in-out infinite;
+}
+
+.tq-ticket-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .tq-ticket-name {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 800;
+  line-height: 1.12;
+  hyphens: auto;
+}
+
+.tq-ticket-steps {
+  justify-content: center;
 }
 
 .tq-ticket-time {
   display: block;
   width: 100%;
-  height: 5px;
+  height: 6px;
+  margin-top: auto;
   overflow: hidden;
   border-radius: 3px;
   background: rgba(42, 30, 20, 0.14);
@@ -124,6 +142,41 @@
   transition:
     width 0.25s linear,
     background-color 0.4s;
+}
+
+/* Le tampon d'un bon qui part */
+.tq-ticket-stamp {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  padding: 2px 8px;
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  font-family: var(--font-title);
+  font-size: 19px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  animation: tq-stamp 0.3s var(--ease-out) both;
+}
+
+.tq-ticket.is-served .tq-ticket-stamp {
+  color: #2f8a46;
+  background: rgba(236, 250, 236, 0.92);
+}
+
+.tq-ticket.is-missed .tq-ticket-stamp {
+  color: #c8321f;
+  background: rgba(255, 238, 232, 0.92);
+}
+
+.tq-ticket.is-served {
+  animation: tq-ticket-served 0.9s ease-in both;
+}
+
+.tq-ticket.is-missed {
+  animation: tq-ticket-missed 0.9s ease-in both;
 }
 
 @keyframes tq-ticket-in {
@@ -140,17 +193,125 @@
   }
 }
 
-@keyframes tq-ticket-shake {
+@keyframes tq-ticket-late {
   0%,
   100% {
-    transform: rotate(0);
+    outline-color: #e0412f;
+    box-shadow:
+      0 2px 0 rgba(0, 0, 0, 0.15),
+      0 10px 18px -8px rgba(0, 0, 0, 0.75);
   }
-  25% {
-    transform: rotate(-3deg);
+  50% {
+    outline-color: #ff9a6a;
+    box-shadow:
+      0 2px 0 rgba(0, 0, 0, 0.15),
+      0 0 18px 2px rgba(224, 65, 47, 0.75);
   }
-  75% {
-    transform: rotate(3deg);
+}
+
+@keyframes tq-stamp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-12deg) scale(2);
   }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-12deg) scale(1);
+  }
+}
+
+/* Servi : il s'envole ; raté : il tombe ; puis sa place se referme */
+@keyframes tq-ticket-served {
+  0%,
+  40% {
+    opacity: 1;
+    transform: none;
+    max-width: 196px;
+  }
+  80% {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.9);
+    max-width: 196px;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.9);
+    max-width: 0;
+    min-width: 0;
+    padding: 0;
+    margin-right: -8px;
+  }
+}
+
+@keyframes tq-ticket-missed {
+  0%,
+  40% {
+    opacity: 1;
+    transform: none;
+    max-width: 196px;
+  }
+  80% {
+    opacity: 0;
+    transform: translateY(50px) rotate(8deg);
+    max-width: 196px;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(50px) rotate(8deg);
+    max-width: 0;
+    min-width: 0;
+    padding: 0;
+    margin-right: -8px;
+  }
+}
+
+/* La recette en images : les étapes (ingrédients, flèche, poste), séparées par « + » */
+.tq-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 2px;
+}
+
+.tq-step {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 3px;
+  border-radius: 8px;
+  background: rgba(42, 30, 20, 0.08);
+}
+
+.tq-steps-plus {
+  color: rgba(42, 30, 20, 0.55);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.tq-steps-arrow {
+  flex: none;
+  margin: 0 1px;
+  color: rgba(42, 30, 20, 0.6);
+}
+
+.tq-ing {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Combien il en faut : une pastille franche, qu'on ne peut pas rater */
+.tq-ing-n {
+  margin-left: -3px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #2a1e14;
+  color: #fff;
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 900;
+  line-height: 15px;
 }
 
 /* Un plat : l'assiette, et ce qu'il y a dessus */
@@ -184,6 +345,13 @@
 .tq-icon {
   flex: none;
   overflow: visible;
+}
+
+/* Le bouton des règles, à côté du menu */
+.tq-help-btn {
+  min-width: 34px;
+  font-size: 17px;
+  font-weight: 900;
 }
 
 .tq-top-right {
@@ -516,11 +684,6 @@
   background: rgba(184, 138, 223, 0.7);
 }
 
-/* Au doigt, le haut de l'écran se fait plus petit */
-.tq-game.is-touch .tq-ticket {
-  width: 70px;
-}
-
 /* Le menu, l'aide */
 .tq-menu {
   position: absolute;
@@ -589,7 +752,7 @@
 
 .tq-howto .tq-howto-menu {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 8px;
   padding: 0;
   list-style: none;
@@ -600,7 +763,7 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  padding: 6px 10px;
+  padding: 8px 10px;
   border-radius: var(--radius-row);
   background: var(--panel-sunken);
 }
@@ -608,13 +771,28 @@
 .tq-howto-menu li > span {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.tq-howto-parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
+.tq-howto-menu small {
+  color: var(--text-soft);
+  line-height: 1.3;
+}
+
+/* Sur le fond sombre du panneau, les étapes gardent leur pastille claire */
+.tq-howto-menu .tq-step {
+  background: rgba(255, 250, 240, 0.9);
+  color: var(--tq-ink, #2a1e14);
+}
+
+.tq-howto-menu .tq-steps-plus {
+  color: var(--text-soft);
+}
+
+.tq-howto-legend {
+  color: var(--text-soft);
+  font-size: 14px;
 }
 
 .tq-loading-kitchen {
@@ -1234,52 +1412,97 @@ body > .tq-cine {
   }
 }
 
-/* Au téléphone tenu droit : des bons plus petits, l'horloge et la caisse serrées */
+/* Au téléphone tenu droit : l'horloge, la caisse et les boutons sur une ligne en haut, les bons dessous sur toute la
+   largeur (ils se partagent la place, le nom passe à la ligne, jamais coupé) */
 @media (max-width: 560px) {
-  .tq-ticket {
-    width: 62px;
-    padding: 5px 4px 6px;
-  }
-
-  .tq-game.is-touch .tq-ticket {
-    width: 62px;
-  }
-
-  .tq-ticket-name {
-    display: none;
+  .tq-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
   }
 
   .tq-top-right {
-    max-width: 52vw;
+    order: -1;
+    flex-wrap: nowrap;
+    max-width: none;
+    gap: 5px;
+  }
+
+  .tq-orders {
+    min-height: 120px;
+    gap: 5px;
+  }
+
+  .tq-ticket {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 128px;
+    padding: 6px 4px 5px;
+  }
+
+  .tq-ticket-head {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .tq-ticket-name {
+    font-size: calc(10.5px * var(--text-scale, 1));
+    text-align: center;
+  }
+
+  .tq-step {
+    padding: 1px 2px;
   }
 
   .tq-clock {
-    min-width: 58px;
+    min-width: 56px;
     padding: 4px 8px;
     font-size: calc(17px * var(--text-scale, 1));
   }
 
   .tq-score {
+    padding: 4px 10px 4px 5px;
     font-size: calc(16px * var(--text-scale, 1));
   }
 
+  .tq-goal {
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+
+  .tq-buttons {
+    margin-left: auto;
+    gap: 4px;
+  }
+
   .tq-hazard {
-    top: calc(150px + var(--safe-top, 0px));
+    top: calc(196px + var(--safe-top, 0px));
     white-space: normal;
     max-width: 86vw;
     text-align: center;
   }
 }
 
-/* Couché, peu de hauteur : on garde le bas pour les pouces */
+/* Couché, peu de hauteur : des bons plus bas (le plat à côté du nom), le bas reste aux pouces */
 @media (max-height: 460px) {
+  .tq-orders {
+    min-height: 84px;
+    gap: 6px;
+  }
+
   .tq-ticket {
-    width: 60px;
-    padding: 4px;
+    gap: 3px;
+    min-width: 88px;
+    padding: 5px 5px 4px;
+  }
+
+  .tq-ticket-head {
+    flex-direction: row;
   }
 
   .tq-ticket-name {
-    display: none;
+    font-size: calc(10.5px * var(--text-scale, 1));
+    text-align: left;
   }
 
   .tq-touch-buttons {
@@ -1295,7 +1518,7 @@ body > .tq-cine {
   }
 
   .tq-hazard {
-    top: calc(84px + var(--safe-top, 0px));
+    top: calc(100px + var(--safe-top, 0px));
   }
 }
 

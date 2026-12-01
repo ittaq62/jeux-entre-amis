@@ -11,7 +11,9 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { buildKitchen, Cell, type Kitchen, type KitchenId } from "../../../shared/games/toque/kitchens.ts";
 import { ACT_CHOP, ACT_SPRAY, ACT_WASH, offsetsAt, rackFor, type Item, type World } from "../../../shared/games/toque/sim.ts";
-import { CHOP, type FoodId } from "../../../shared/games/toque/food.ts";
+import { CHOP, dishOf, POT_FULL, type FoodId, type RecipeId } from "../../../shared/games/toque/food.ts";
+import { partArt } from "../foodArt.ts";
+import { TOUR_TEAM_COLORS } from "../../../shared/tour.ts";
 import { headCanvas } from "../../bolides/scene/faces.ts";
 import { AutoQuality } from "../../lib/autoQuality.ts";
 import { warmThree } from "../../lib/prepare.ts";
@@ -66,6 +68,19 @@ interface ItemShown {
   seen: number;
 }
 
+/** La bulle au-dessus d'une marmite, d'une assiette ou d'un fond : ce qu'il y a dedans */
+interface Bubble {
+  sprite: THREE.Sprite;
+  key: string;
+  seen: number;
+}
+
+/** Ce qu'une bulle montre : les dessins de ses cases, et si le plat est prêt à partir */
+interface BubbleLook {
+  slots: (string | null)[];
+  ready: boolean;
+}
+
 interface Bar {
   bg: THREE.Sprite;
   fill: THREE.Sprite;
@@ -92,6 +107,8 @@ void main() {
 export class KitchenScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
+  /** Ce qui se lit (bulles, jauges, enseignes, noms) : dessiné par-dessus l'image finie, sans halo ni étalonnage */
+  private overlay = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(34, 1, 0.1, 160);
   readonly kitchen: Kitchen;
   readonly theme: Theme;
@@ -109,6 +126,11 @@ export class KitchenScene {
   private items = new Map<number, ItemShown>();
   private stacks = new Map<number, { n: number; dirty: boolean; obj: THREE.Group }>();
   private bars: Bar[] = [];
+  private bubbles = new Map<number, Bubble>();
+  private bubbleTex = new Map<string, { tex: THREE.CanvasTexture; aspect: number }>();
+  private tmp = new THREE.Vector3();
+  /** L'enseigne qui flotte au-dessus de chaque passe */
+  private passSigns: { cell: number; sprite: THREE.Sprite; team: number }[] = [];
   private highlight: THREE.Group;
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
@@ -122,6 +144,10 @@ export class KitchenScene {
   private frame = 0;
   /** La caméra tournée d'un quart (téléphone tenu droit) */
   portrait = false;
+  /** Jusqu'où descend le haut de l'interface (les bons, l'horloge), en pixels ; −1 : pas encore mesuré */
+  private topInset = -1;
+  /** En duel, la moitié de cuisine que la caméra cadre (celle de son équipe) ; null : toute la cuisine */
+  private focusTeam: number | null = null;
   /** La caméra : où elle regarde, son recul, et un cadrage imposé (cinématiques) */
   private look = new THREE.Vector3();
   private camPos = new THREE.Vector3();
@@ -188,6 +214,25 @@ export class KitchenScene {
     this.highlight = this.makeHighlight();
     this.scene.add(this.highlight);
     this.iconTex = { ok: this.iconTexture("ok"), warn: this.iconTexture("warn"), fire: this.iconTexture("fire") };
+    for (const [i, st] of this.k3d.stations) {
+      if (st.kind !== Cell.Pass) continue;
+      const team = k.team[i] ?? 0;
+      const sprite = new THREE.Sprite(
+        this.keep(
+          new THREE.SpriteMaterial({
+            map: this.passSignTexture(duel ? TOUR_TEAM_COLORS[team as 0 | 1] : null),
+            depthTest: false,
+            transparent: true,
+            toneMapped: false,
+            sizeAttenuation: false,
+          }),
+        ),
+      );
+      sprite.center.set(0.5, 0);
+      sprite.renderOrder = 7;
+      this.overlay.add(sprite);
+      this.passSigns.push({ cell: i, sprite, team });
+    }
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -253,6 +298,63 @@ export class KitchenScene {
     return g;
   }
 
+  /** L'enseigne du passe : une cloche de service sur une pastille dorée, une flèche dessous (à la couleur de l'équipe en duel) */
+  private passSignTexture(team: string | null): THREE.Texture {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 160;
+    const g = c.getContext("2d")!;
+    const ring = team ?? "#ffffff";
+    // La pastille
+    g.fillStyle = "#2a1a10";
+    g.beginPath();
+    g.arc(64, 60, 56, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 9;
+    g.strokeStyle = ring;
+    g.stroke();
+    const grad = g.createRadialGradient(54, 44, 6, 64, 60, 50);
+    grad.addColorStop(0, "#ffe9a8");
+    grad.addColorStop(1, "#e6a72e");
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(64, 60, 46, 0, Math.PI * 2);
+    g.fill();
+    // La cloche de service sur son plateau
+    g.fillStyle = "#ffffff";
+    g.strokeStyle = "#3a2416";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(30, 76);
+    g.quadraticCurveTo(32, 38, 64, 36);
+    g.quadraticCurveTo(96, 38, 98, 76);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.roundRect(22, 76, 84, 9, 4);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.arc(64, 31, 6, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    // La flèche vers le passe
+    g.fillStyle = ring === "#ffffff" ? "#ffd36a" : ring;
+    g.strokeStyle = "#2a1a10";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(40, 118);
+    g.lineTo(88, 118);
+    g.lineTo(64, 154);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    const t = this.keep(new THREE.CanvasTexture(c));
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
   private iconTexture(kind: "ok" | "warn" | "fire"): THREE.Texture {
     const c = document.createElement("canvas");
     c.width = c.height = 64;
@@ -310,7 +412,7 @@ export class KitchenScene {
       this.rings.set(slot, ring);
       if (!d.me) {
         const tag = this.nameTag(d.name, d.color);
-        this.scene.add(tag);
+        this.overlay.add(tag);
         this.tags.set(slot, tag);
       }
     });
@@ -360,7 +462,16 @@ export class KitchenScene {
 
   /** La place de la caméra qui fait tenir toute la cuisine à l'écran, sous les commandes affichées en haut */
   private frameKitchen() {
-    const b = this.k3d.bounds;
+    const all = this.k3d.bounds;
+    const k = this.kitchen;
+    // En duel, la moitié de son équipe (avec le mur du milieu, où sont les deux passes)
+    const w0 = (k.W - 1) / 2;
+    const b =
+      this.focusTeam === null
+        ? all
+        : this.focusTeam === 0
+          ? { ...all, minX: -k.W / 2, maxX: -k.W / 2 + w0 + 1 }
+          : { ...all, minX: -k.W / 2 + w0, maxX: k.W / 2 };
     const cx = (b.minX + b.maxX) / 2;
     const cz = (b.minZ + b.maxZ) / 2;
     // La direction de la caméra : de face (et de biais vers le bas), ou de côté au téléphone tenu droit
@@ -391,8 +502,9 @@ export class KitchenScene {
       }
       return { minY, maxY, maxX, t };
     };
-    // Le haut de l'écran est pris par les commandes, le bas par les boutons au doigt
-    const top = this.portrait ? 0.62 : 0.7;
+    // Le haut de l'écran est pris par les commandes (mesurées), le bas par les boutons au doigt
+    const hostH = this.host.clientHeight || window.innerHeight;
+    const top = this.topInset >= 0 ? Math.max(0.2, Math.min(0.92, 1 - (2 * (this.topInset + 6)) / hostH)) : this.portrait ? 0.62 : 0.7;
     const bottom = this.portrait ? -0.62 : -0.9;
     const want = (top + bottom) / 2;
     // Pour un recul donné, le décalage qui centre la cuisine entre le haut et le bas permis (méthode de Newton)
@@ -419,6 +531,21 @@ export class KitchenScene {
     const r = fits(hi, centred(hi));
     this.look.copy(r.t);
     this.camPos.copy(this.camera.position);
+  }
+
+  /** En duel : cadrer sa propre cuisine (l'autre reste en bord d'écran), ou toute la salle (null, spectateur) */
+  setFocusTeam(team: number | null) {
+    const t = this.kitchen.duel ? team : null;
+    if (t === this.focusTeam) return;
+    this.focusTeam = t;
+    this.frameKitchen();
+  }
+
+  /** Le haut de l'interface descend jusque-là (en pixels depuis le haut de l'écran) : la cuisine se cadre dessous */
+  setTopInset(px: number) {
+    if (Math.abs(px - this.topInset) < 3) return;
+    this.topInset = px;
+    this.frameKitchen();
   }
 
   /** Une caméra imposée (les cinématiques), ou null pour revenir au cadrage de la cuisine */
@@ -504,6 +631,12 @@ export class KitchenScene {
       if (!this.composer) this.makeComposer();
       this.composer!.render(dt);
     } else this.renderer.render(this.scene, this.camera);
+    // Par-dessus, net : les bulles, les jauges, les enseignes et les noms
+    const auto = this.renderer.autoClear;
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(this.overlay, this.camera);
+    this.renderer.autoClear = auto;
   }
 
   /** La place d'une case à ce moment (son morceau peut avoir bougé) et la hauteur où l'on y pose */
@@ -563,6 +696,9 @@ export class KitchenScene {
 
     // Ce qui est posé, tenu, lancé, par terre : un objet 3D par objet du jeu, refait seulement quand il change d'allure
     const seen = this.frame;
+    // Les plats que réclament les bons en cours (une assiette qui en fait un est prête à partir)
+    const wanted: RecipeId[] = [];
+    for (const t of w.teams) for (const o of t.orders) wanted.push(o.r);
     const show = (it: Item, place: (obj: THREE.Group) => void) => {
       const key = visualKey(it);
       let s = this.items.get(it.id);
@@ -574,6 +710,7 @@ export class KitchenScene {
       }
       s.seen = seen;
       place(s.obj);
+      this.bubbleOver(it, s.obj, wanted, seen);
     };
     w.items.forEach((it, i) => {
       if (!it) return;
@@ -618,6 +755,11 @@ export class KitchenScene {
       if (s.seen === seen) continue;
       s.obj.removeFromParent();
       this.items.delete(id);
+    }
+    for (const [id, b] of this.bubbles) {
+      if (b.seen === seen) continue;
+      b.sprite.removeFromParent();
+      this.bubbles.delete(id);
     }
 
     // Les piles d'assiettes (égouttoir, retour, évier)
@@ -694,8 +836,132 @@ export class KitchenScene {
       (this.highlight.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = pulse;
     } else this.highlight.visible = false;
 
+    // Le passe : l'enseigne flotte doucement ; elle grandit et bondit quand son chef tient un plat prêt à servir
+    const meChef = f.me >= 0 ? w.chefs[f.me] : undefined;
+    const held = f.me >= 0 ? f.chefs.find((c) => c.slot === f.me)?.held : null;
+    const ready = Boolean(held && held.k === "plate" && (held.c ?? []).length > 0 && dishOf(held.c!, wanted) !== null);
+    const base = this.bubbleScale() * 1.25;
+    for (const p of this.passSigns) {
+      const st = this.k3d.stations.get(p.cell)!;
+      const [x, y, z] = this.cellSpot(p.cell, off);
+      const mine = !meChef || !k.duel || meChef.team === p.team;
+      const hot = ready && mine;
+      const bob = hot ? Math.abs(Math.sin(this.clock * 6)) * 0.16 : Math.sin(this.clock * 2.2) * 0.04;
+      p.sprite.position.set(x, y + 1.05 + bob, z);
+      const sc = base * (hot ? 1.45 : mine ? 1 : 0.8);
+      p.sprite.scale.set(sc * 0.8, sc, 1);
+      p.sprite.material.opacity = mine ? 1 : 0.55;
+      p.sprite.visible = this.showNames;
+      if (st.ring) {
+        const m = st.ring.material as THREE.MeshBasicMaterial;
+        m.opacity = hot ? 0.7 + Math.sin(this.clock * 9) * 0.3 : 0.45 + Math.sin(this.clock * 2.4) * 0.2;
+        const r = hot ? 1 + Math.abs(Math.sin(this.clock * 6)) * 0.12 : 1;
+        st.ring.scale.set(r, 1, r);
+      }
+    }
+
     // La neige du chalet, sur la terrasse
     if (k.id === "chalet") this.fx.snow(k.W / 2 - 3, 0, 8, k.H + 2, dt);
+  }
+
+  /** Ce que montre la bulle d'un objet (rien pour ce qui se voit de soi-même) */
+  private bubbleLook(it: Item, wanted: readonly RecipeId[]): BubbleLook | null {
+    const c = it.c ?? [];
+    if (it.k === "pot") {
+      if (c.length === 0 || c[0] === "charbon") return null;
+      const slots: (string | null)[] = c.map((p) => partArt(p));
+      while (slots.length < POT_FULL) slots.push(null);
+      return { slots, ready: false };
+    }
+    if (it.k === "plate" && !it.dirty && (it.n ?? 1) <= 1) {
+      if (c.length === 0) return null;
+      return { slots: c.map((p) => partArt(p)), ready: dishOf(c, wanted) !== null };
+    }
+    if (it.k === "base") {
+      if (c.length === 0) return null;
+      return { slots: c.map((p) => partArt(p)), ready: false };
+    }
+    return null;
+  }
+
+  /** La bulle au-dessus d'un objet, à sa place du moment (posé, tenu, par terre) */
+  private bubbleOver(it: Item, obj: THREE.Object3D, wanted: readonly RecipeId[], seen: number) {
+    if (!this.showNames) return;
+    const look = this.bubbleLook(it, wanted);
+    if (!look) return;
+    const key = `${look.ready ? "!" : ""}${look.slots.map((s) => s ?? "_").join("|")}`;
+    let b = this.bubbles.get(it.id);
+    if (!b || b.key !== key) {
+      const t = this.bubbleTexture(key, look);
+      if (!b) {
+        // Une taille fixe à l'écran (lisible sur un petit téléphone comme sur un grand écran)
+        const sprite = new THREE.Sprite(
+          this.keep(new THREE.SpriteMaterial({ depthTest: false, transparent: true, toneMapped: false, sizeAttenuation: false })),
+        );
+        sprite.renderOrder = 8;
+        this.overlay.add(sprite);
+        b = { sprite, key, seen };
+        this.bubbles.set(it.id, b);
+      }
+      b.key = key;
+      b.sprite.material.map = t.tex;
+      b.sprite.material.needsUpdate = true;
+      b.sprite.userData.aspect = t.aspect;
+    }
+    const h = this.bubbleScale();
+    b.sprite.scale.set(h * (b.sprite.userData.aspect as number), h, 1);
+    b.seen = seen;
+    obj.getWorldPosition(this.tmp);
+    // Au-dessus de la jauge de cuisson d'un poste, ou au-dessus des mains du chef
+    b.sprite.position.set(this.tmp.x, this.tmp.y + (it.k === "pot" ? 0.78 : 0.5), this.tmp.z);
+  }
+
+  /** La hauteur d'une bulle (sans perspective) : 26 à 34 pixels selon l'écran */
+  private bubbleScale(): number {
+    const H = this.host.clientHeight || window.innerHeight;
+    const px = Math.max(26, Math.min(34, H * 0.045));
+    const p11 = 1 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    return (px * 2) / (p11 * H);
+  }
+
+  /** La toile d'une bulle : ses cases (un dessin, ou un rond en pointillé pour une place libre), bordée de vert si prêt */
+  private bubbleTexture(key: string, look: BubbleLook): { tex: THREE.CanvasTexture; aspect: number } {
+    let t = this.bubbleTex.get(key);
+    if (t) return t;
+    const n = look.slots.length;
+    const cell = 34;
+    const pad = 7;
+    const W = pad * 2 + n * cell + (look.ready ? 26 : 0);
+    const H = cell + pad * 2;
+    const scale = 3;
+    const canvas = document.createElement("canvas");
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    const tex = this.keep(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    t = { tex, aspect: W / H };
+    this.bubbleTex.set(key, t);
+    const border = look.ready ? "#2f9e4a" : "#3a2416";
+    let inner = `<rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="${H / 2 - 1.5}" fill="#fffdf6" stroke="${border}" stroke-width="${look.ready ? 3 : 2}"/>`;
+    look.slots.forEach((art, i) => {
+      const x = pad + i * cell;
+      inner += art
+        ? `<g transform="translate(${x + 1} ${pad + 1})">${art}</g>`
+        : `<circle cx="${x + cell / 2}" cy="${pad + cell / 2}" r="11" fill="none" stroke="#b8a888" stroke-width="2" stroke-dasharray="4 3"/>`;
+    });
+    if (look.ready)
+      inner += `<circle cx="${W - pad - 11}" cy="${H / 2}" r="11" fill="#2f9e4a"/><path d="M${W - pad - 16} ${H / 2}l4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * scale}" height="${H * scale}">${inner}</svg>`;
+    const img = new Image();
+    img.onload = () => {
+      const g = canvas.getContext("2d");
+      if (!g) return;
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      g.drawImage(img, 0, 0, canvas.width, canvas.height);
+      tex.needsUpdate = true;
+    };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    return t;
   }
 
   private bar(x: number, y: number, z: number, k: number, color: string, icon: "ok" | "warn" | "fire" | null, iconOnly = false) {
@@ -707,7 +973,7 @@ export class KitchenScene {
         );
         if (center) s.center.set(center[0], center[1]);
         s.renderOrder = 9;
-        this.scene.add(s);
+        this.overlay.add(s);
         return s;
       };
       b = { bg: mk("#1e1a18"), fill: mk("#5ac85a", [0, 0.5]), icon: mk("#ffffff"), used: false };

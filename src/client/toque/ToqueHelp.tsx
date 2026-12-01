@@ -1,6 +1,7 @@
 import { RECIPES } from "../../shared/games/toque/food.ts";
 import { KITCHENS, menuOf, type KitchenId } from "../../shared/games/toque/kitchens.ts";
-import { DishIcon, PartIcon } from "./FoodIcon.tsx";
+import { DishIcon, RecipeSteps } from "./FoodIcon.tsx";
+import { sayRecipe } from "./recipeCard.ts";
 
 /** Ce qui rend chaque cuisine difficile, en une phrase */
 const HAZARD_HELP: Record<string, string> = {
@@ -14,15 +15,44 @@ const HAZARD_HELP: Record<string, string> = {
   banquet: "Les tables du banquet glissent, et tout le village a faim.",
 };
 
-/** Comment jouer : les gestes, les postes, et les plats de cette cuisine */
+/** « du bistrot de Mémé », « de la crêperie du port » */
+function ofKitchen(name: string): string {
+  if (name.startsWith("Le ")) return `du ${name.slice(3)}`;
+  if (name.startsWith("Les ")) return `des ${name.slice(4)}`;
+  if (name.startsWith("La ")) return `de la ${name.slice(3)}`;
+  if (name.startsWith("L'")) return `de l'${name.slice(2)}`;
+  return `de ${name}`;
+}
+
+/** Comment jouer : les plats de cette cuisine (leur recette pas à pas), le service, les gestes, les postes */
 export function HowToPlay({ kitchen, twoChefs = false }: { kitchen: KitchenId; twoChefs?: boolean }) {
   const def = KITCHENS[kitchen];
   return (
     <div className="tq-howto">
+      <h3>Au menu {ofKitchen(def.name)}</h3>
+      <ul className="tq-howto-menu">
+        {menuOf(kitchen).map((r) => (
+          <li key={r}>
+            <DishIcon recipe={r} size={44} />
+            <span>
+              <strong>{RECIPES[r].name}</strong>
+              <RecipeSteps recipe={r} size={24} />
+              <small>{sayRecipe(r)}.</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="tq-howto-legend">
+        Le petit couteau : à couper sur la planche (ou à étaler, pour une pâte). La flèche : où ça cuit. « ×3 » : il en faut trois dans la
+        même marmite. Au-dessus d'une marmite ou d'une assiette, une bulle montre ce qu'il y a dedans ; elle se borde de vert quand
+        l'assiette est prête à servir.
+      </p>
+      <h3>Le service</h3>
       <p>
-        Les commandes tombent en haut de l'écran : prépare chaque plat, dresse-le sur une assiette et pose-le sur le <strong>passe</strong>{" "}
-        avant que son temps soit écoulé. Servir vite rapporte un pourboire ; servir les commandes dans l'ordre fait grimper l'
-        <strong>enchaînement</strong> (jusqu'à ×4). Une commande ratée coûte des points.
+        Les bons tombent en haut de l'écran : prépare le plat, dresse-le sur une assiette et pose-le sur le <strong>passe</strong> (le
+        comptoir rouge et or sous les lampes, avec son tapis à chevrons et sa cloche qui flotte au-dessus) avant que le temps du bon soit
+        écoulé. Servir vite rapporte un pourboire ; servir les bons dans l'ordre (le plus ancien est entouré) fait grimper l'
+        <strong>enchaînement</strong> jusqu'à ×4. Un bon raté coûte des points.
       </p>
       <h3>Les gestes</h3>
       <ul>
@@ -49,22 +79,6 @@ export function HowToPlay({ kitchen, twoChefs = false }: { kitchen: KitchenId; t
         <li>Ce qui est cuit finit par brûler : un bip prévient, puis le feu prend et gagne les voisins. L'extincteur l'éteint.</li>
         {def.washing && <li>Les assiettes servies reviennent sales au retour : à l'évier, puis elles sèchent sur l'égouttoir.</li>}
         {def.hazard && <li>{HAZARD_HELP[def.hazard]}</li>}
-      </ul>
-      <h3>Au menu</h3>
-      <ul className="tq-howto-menu">
-        {menuOf(kitchen).map((r) => (
-          <li key={r}>
-            <DishIcon recipe={r} size={40} />
-            <span>
-              <strong>{RECIPES[r].name}</strong>
-              <span className="tq-howto-parts">
-                {RECIPES[r].parts.map((p, i) => (
-                  <PartIcon key={i} part={p} size={24} />
-                ))}
-              </span>
-            </span>
-          </li>
-        ))}
       </ul>
     </div>
   );
