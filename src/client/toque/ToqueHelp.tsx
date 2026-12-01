@@ -1,5 +1,6 @@
 import { RECIPES } from "../../shared/games/toque/food.ts";
 import { KITCHENS, menuOf, type KitchenId } from "../../shared/games/toque/kitchens.ts";
+import { MODE_NAMES, type ToqueConfig } from "../../shared/games/toque/net.ts";
 import { DishIcon, RecipeSteps } from "./FoodIcon.tsx";
 import { sayRecipe } from "./recipeCard.ts";
 
@@ -14,6 +15,23 @@ const HAZARD_HELP: Record<string, string> = {
   radeau: "Le radeau fait la navette entre les deux rives ; on peut aussi lancer les ingrédients d'une rive à l'autre.",
   banquet: "Les tables du banquet glissent, et tout le village a faim.",
 };
+
+/** Les règles de la table en une ligne (au salon, et dans « Règles » en pleine partie) */
+export function toqueSummary(cfg: ToqueConfig, alone: boolean): string {
+  return [
+    MODE_NAMES[cfg.mode],
+    KITCHENS[cfg.kitchen].name,
+    cfg.rush ? "coup de feu" : null,
+    cfg.mode !== "duel" && alone ? (cfg.solo === "commis" ? "avec un commis" : "deux chefs à toi") : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Les équipes en une phrase (le duel), ou rien */
+export function toqueTeams(cfg: ToqueConfig): string | null {
+  return cfg.mode === "duel" ? "deux brigades face à face, chacune sa cuisine et les mêmes commandes ; la meilleure caisse gagne." : null;
+}
 
 /** « du bistrot de Mémé », « de la crêperie du port » */
 function ofKitchen(name: string): string {

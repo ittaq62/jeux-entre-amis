@@ -53,8 +53,13 @@ export class ToqueControls {
     return Boolean(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable));
   }
 
+  /** Une fenêtre est ouverte par-dessus le jeu (les règles, un signalement) : les touches sont pour elle */
+  private covered() {
+    return document.querySelector(".modal-backdrop") !== null;
+  }
+
   private down = (e: KeyboardEvent) => {
-    if (this.typing(e)) return;
+    if (this.typing(e) || this.covered()) return;
     const code = e.code;
     const known = Object.values(KEYS).some((list) => list.includes(code));
     if (!known) return;
@@ -87,8 +92,9 @@ export class ToqueControls {
 
   /** La commande de ce pas */
   sample(): Sample {
-    if (this.paused) {
+    if (this.paused || this.covered()) {
       this.edges = 0;
+      this.keys.clear();
       return { sx: 0, sy: 0, held: 0, pressed: 0 };
     }
     const k = (list: string[]) => list.some((c) => this.keys.has(c));

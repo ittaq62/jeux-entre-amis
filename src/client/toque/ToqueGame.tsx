@@ -26,7 +26,9 @@ import type { ChefDress } from "./scene/KitchenScene.ts";
 import { KitchenSound } from "./sfx.ts";
 import { Babble, VOICES, type Mood, type VoiceId } from "./voice.ts";
 import { ToqueGameOver } from "./ToqueGameOver.tsx";
-import { HowToPlay } from "./ToqueHelp.tsx";
+import { HowToPlay, toqueSummary, toqueTeams } from "./ToqueHelp.tsx";
+import { RulesButton } from "../components/RulesButton.tsx";
+import { DrawnRulesNote } from "../game/RandomRules.tsx";
 import type { ToqueListeners } from "./useToqueRoom.ts";
 
 /** La couleur de chaque place (en duel : celle de son équipe) */
@@ -603,14 +605,16 @@ export function ToqueGame({
             </div>
           )}
           <div className="tq-buttons">
-            <button
-              className="btn btn-sm btn-ghost tq-icon-btn tq-help-btn"
-              onClick={() => (setHelp(true), setMenu(false))}
-              aria-label="Comment jouer et les recettes"
-              title="Comment jouer et les recettes"
+            <RulesButton
+              className="btn btn-sm btn-ghost tq-icon-btn"
+              summary={toqueSummary(view.config, room.seats.length === 1)}
+              drawn={<DrawnRulesNote room={room} />}
+              teams={toqueTeams(view.config)}
+              open={help}
+              onOpenChange={(v) => (setHelp(v), setMenu(false))}
             >
-              ?
-            </button>
+              <HowToPlay kitchen={kitchen} twoChefs={twoChefs} />
+            </RulesButton>
             <button className="btn btn-sm btn-ghost tq-icon-btn" onClick={onOpenChat} aria-label="Discussion">
               <Icon name="chat" size={18} />
               {unread > 0 && <span className="tq-unread">{unread}</span>}
@@ -678,18 +682,6 @@ export function ToqueGame({
           <button className="menu-item is-danger" onClick={onLeave}>
             <Icon name="door" size={18} /> {bridge ? "Quitter la tournée" : "Quitter la cuisine"}
           </button>
-        </div>
-      )}
-
-      {help && (
-        <div className="tq-help-backdrop" onClick={() => setHelp(false)}>
-          <div className="panel panel-pad tq-help" onClick={(e) => e.stopPropagation()}>
-            <h2>Comment jouer</h2>
-            <HowToPlay kitchen={kitchen} twoChefs={twoChefs} />
-            <button className="btn btn-primary" onClick={() => setHelp(false)}>
-              Compris
-            </button>
-          </div>
         </div>
       )}
 

@@ -25,7 +25,7 @@ import { TableLobby, TableSize } from "../game/TableLobby.tsx";
 import { useGameStars } from "../stores/stars.ts";
 import { Cinematic, markStorySeen, storySeen } from "./Cinematic.tsx";
 import { LookPicker } from "./LookPicker.tsx";
-import { HowToPlay } from "./ToqueHelp.tsx";
+import { HowToPlay, toqueSummary } from "./ToqueHelp.tsx";
 import { WorldMap } from "./WorldMap.tsx";
 
 const BOT_HINTS: Record<BotLevel, string> = {
@@ -88,14 +88,7 @@ export function ToqueLobby({ room, send, ...rest }: Props) {
     if (!room.tour && banquet >= 1 && !storySeen("finale")) setStory((now) => now ?? "finale");
   }, [banquet, room.tour]);
   const weight = lobbyWeight(room, s);
-  const summary = [
-    MODE_NAMES[s.mode],
-    KITCHENS[s.kitchen].name,
-    s.rush ? "coup de feu" : null,
-    !duel && alone ? (s.solo === "commis" ? "avec un commis" : "deux chefs à toi") : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = toqueSummary(s, alone);
 
   const pick = (k: KitchenId) => {
     if (!isHost || locked("kitchen")) return setPeek(k);
