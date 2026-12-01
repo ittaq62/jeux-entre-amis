@@ -2934,6 +2934,16 @@ a.shop-item {
   display: none;
 }
 
+/* « Signaler » sur la ligne d'un joueur : le drapeau seul, discret, plus net sous la souris */
+.seat-actions .seat-report {
+  opacity: 0.55;
+}
+
+.seat-actions .seat-report:hover,
+.seat-actions .seat-report:focus-visible {
+  opacity: 1;
+}
+
 .seat-row.is-empty {
   color: var(--text-faint);
   font-size: 15px;

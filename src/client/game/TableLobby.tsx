@@ -1,13 +1,15 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { JOINS_STARTED, lateJoinHint, maySit } from "../../shared/lateJoin.ts";
 import { MIN_PLAYERS, type LobbyClientMessage, type LobbyRoom, type SeatView } from "../../shared/protocol.ts";
 import { PlayerName } from "../components/AdminBadge.tsx";
+import { ReportPlayerButton } from "../components/ReportPlayer.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { ConfirmButton, Modal, Options } from "../components/ui.tsx";
 import { toast } from "../lib/toast.ts";
 import { FriendButton, FriendsInvite } from "./FriendsInvite.tsx";
+import { TableChatContext } from "./RoomShell.tsx";
 
 export interface TableLobbyProps {
   room: LobbyRoom;
@@ -87,6 +89,8 @@ export function TableLobby({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [tab, setTab] = useState<LobbyTab>("rules");
   const [more, setMore] = useState(false);
+  // La discussion de la table, qui part avec un signalement
+  const chat = useContext(TableChatContext);
   const link = `${location.origin}/salon/${room.code}`;
   const emptySeats = Math.max(0, room.settings.maxPlayers - room.seats.length);
   const finished = room.status === "finished";
@@ -191,7 +195,17 @@ export function TableLobby({
                       </span>
                       <span className="seat-actions">
                         {seat.kind === "human" && seat.userId && seat.userId !== room.you.userId && (
-                          <FriendButton userId={seat.userId} pseudo={seat.name} />
+                          <>
+                            <FriendButton userId={seat.userId} pseudo={seat.name} />
+                            {/* Le drapeau seul : la ligne garde la place du nom ; « Signaler … » est dans sa bulle */}
+                            <ReportPlayerButton
+                              target={{ id: seat.userId, pseudo: seat.name }}
+                              roomCode={room.code}
+                              chat={chat}
+                              className="btn btn-ghost btn-icon btn-sm seat-report"
+                              label=""
+                            />
+                          </>
                         )}
                         {(isHost || room.you.isAdmin) && seat.id !== room.you.seatId && (
                           <button

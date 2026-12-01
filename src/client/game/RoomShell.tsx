@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { CLOSED_TOUR, isClosedMessage } from "../../shared/lateJoin.ts";
-import type { LobbyRoom } from "../../shared/protocol.ts";
+import type { ChatMessage, LobbyRoom } from "../../shared/protocol.ts";
 import { REPLACED_MESSAGE } from "../lib/socket.ts";
 import { ArrivalChoice } from "./ArrivalChoice.tsx";
 import { ChatPanel } from "./ChatPanel.tsx";
@@ -36,6 +36,12 @@ export function RoomError({ message }: { message: string }) {
 }
 
 /**
+ * La discussion de la table, pour ce qui est dessous sans la recevoir en paramètre : « Signaler » sur la ligne d'un
+ * joueur au salon envoie les derniers messages avec le signalement
+ */
+export const TableChatContext = createContext<ChatMessage[] | undefined>(undefined);
+
+/**
  * Ce que les tables ont en commun autour du jeu : la discussion, le bandeau de reconnexion, et le choix de qui arrive
  * pendant la partie (`room` : la table ; pas à une table de tournée, c'est la tournée qui le propose).
  */
@@ -62,7 +68,7 @@ export function RoomShell({
 }) {
   return (
     <>
-      {children}
+      <TableChatContext.Provider value={chat}>{children}</TableChatContext.Provider>
       <ChatPanel open={chatOpen} messages={chat} meId={meId} onSend={onSend} onClose={onCloseChat} />
       {reconnecting && <div className="conn-banner">Connexion perdue, on se reconnecte…</div>}
       {room && !room.tour && onSit && (
