@@ -65,11 +65,12 @@ export function PrivacyPage() {
           avertissement ou suspendre un compte qui ne respecte pas les autres joueurs.
         </p>
         <p>
-          Tu peux <strong>signaler un joueur</strong> depuis son profil. Le signalement garde la raison choisie, ton mot si tu en écris un,
-          votre dernière partie ensemble et, quand il part d'une table, cette table et les 15 derniers messages de son chat tels que tu les
-          as vus. Seul l'administrateur du site le lit ; le joueur signalé n'en sait rien et ne voit jamais qui l'a signalé. Les messages du
-          chat joints s'effacent au bout de 90 jours, le signalement et les avertissements au bout d'un an. Si tu supprimes ton compte, les
-          signalements qui te visent partent avec lui, et ceux que tu as envoyés restent, sans ton nom, jusqu'à leur effacement.
+          Tu peux <strong>signaler un joueur</strong> depuis son profil ou sa place à une table. Le signalement garde la raison choisie, ton
+          mot si tu en écris un, votre dernière partie ensemble et, quand il part d'une table, cette table et les 15 derniers messages de
+          son chat tels que tu les as vus. Seul l'administrateur du site le lit ; le joueur signalé n'en sait rien et ne voit jamais qui l'a
+          signalé. Les messages du chat joints s'effacent au bout de 90 jours, le signalement et les avertissements au bout d'un an. Si tu
+          supprimes ton compte, les signalements qui te visent partent avec lui, et ceux que tu as envoyés restent, sans ton nom, jusqu'à
+          leur effacement.
         </p>
         <h3>Où sont les données</h3>
         <p>Le site et sa base de données sont hébergés par Cloudflare. Les emails de connexion partent via Gmail.</p>

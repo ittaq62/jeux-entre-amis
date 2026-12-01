@@ -176,8 +176,16 @@ export function ReportPlayerButton({
   if (!me || me.id === target.id) return null;
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)} title={`Signaler ${target.pseudo}`}>
-        <Icon name="flag" size={15} /> {label}
+      <button
+        type="button"
+        className={className}
+        onClick={() => setOpen(true)}
+        title={`Signaler ${target.pseudo}`}
+        // Le drapeau seul (label vide) se nomme quand même pour les lecteurs d'écran
+        aria-label={label ? undefined : `Signaler ${target.pseudo}`}
+      >
+        <Icon name="flag" size={15} />
+        {label && ` ${label}`}
       </button>
       <ReportPlayerDialog open={open} onClose={() => setOpen(false)} target={target} roomCode={roomCode} chat={chat} />
     </>
