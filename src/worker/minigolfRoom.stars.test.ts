@@ -34,7 +34,7 @@ interface Data {
   helped?: Record<string, number[]>;
   stars?: Record<string, { results: { map: string }[]; points: number }> | null;
   match: {
-    cfg: { course: string; holes: number; adventure?: boolean; bonus: boolean };
+    cfg: { course: string; holes: number; adventure?: boolean; bonus: boolean; nuit?: boolean };
     holes: { c: string }[];
     players: { id: string; scores: (number | null)[] }[];
   } | null;
@@ -93,6 +93,18 @@ describe("l'aventure du minigolf", () => {
     book["jardin:9"] = { stars: 1, best: 8 };
     await t.bench.send(t.host, { t: "adventure", course: "mer" });
     expect(t.d().status).toBe("playing");
+  });
+
+  it("de nuit : refusée tant qu'un trou du parcours n'a pas été joué au par, puis elle part de nuit", async () => {
+    const t = await table();
+    book = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`jardin:${i + 1}`, { stars: (i === 4 ? 1 : 2) as 1 | 2, best: 3 }]));
+    await t.bench.send(t.host, { t: "adventure", course: "jardin", night: true });
+    expect(t.d().status).toBe("lobby");
+    expect(errors(t.host).at(-1)).toMatch(/joué au par/);
+    book["jardin:5"] = { stars: 3, best: 2 };
+    await t.bench.send(t.host, { t: "adventure", course: "jardin", night: true });
+    expect(t.d().status).toBe("playing");
+    expect(t.d().match!.cfg).toMatchObject({ course: "jardin", adventure: true, nuit: true });
   });
 
   it("avec un autre joueur assis, elle ne part pas", async () => {

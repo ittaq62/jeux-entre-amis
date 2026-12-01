@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { seededAvatar, type AvatarConfig } from "../shared/avatar.ts";
 import { planShot, thinkTime, type BotLevel } from "../shared/games/minigolf/bot.ts";
 import { courseOf, isCourseId, type CourseId } from "../shared/games/minigolf/courses.ts";
-import { courseOpen } from "../shared/games/minigolf/starCourses.ts";
+import { courseNightOpen, courseOpen } from "../shared/games/minigolf/starCourses.ts";
 import { starItems } from "../shared/games/minigolf/stars.ts";
 import { awardStarsMany, starsOf } from "./stars.ts";
 import { botLook, claimColor, DEFAULT_LOOK, isBallLook, usableLook, type BallLook } from "../shared/games/minigolf/looks.ts";
@@ -758,10 +758,14 @@ export class MinigolfRoom extends DurableObject<Env> {
           return error("L'aventure se joue seul : d'autres joueurs sont assis à la table.");
         const mine = (await starsOf(this.env.DB, userId)).games.minigolf;
         if (!courseOpen(mine, msg.course)) return error("Ce parcours s'ouvre quand chaque trou du parcours d'avant a une étoile.");
+        // Sa nuit : quand chacun de ses trous a été joué au par
+        const night = msg.night === true;
+        if (night && !courseNightOpen(mine, msg.course))
+          return error("La nuit de ce parcours s'ouvre quand chacun de ses trous a été joué au par.");
         // Le temps de lire ses étoiles, la table a pu changer (une autre partie partie, la table fermée)
         if (this.data !== d || (d.status as string) === "playing") return;
         d.seats = d.seats.filter((s) => s.userId === userId);
-        return this.startGame(now, ws, msg.course);
+        return this.startGame(now, ws, { course: msg.course, night });
       }
 
       case "start": {
@@ -846,7 +850,7 @@ export class MinigolfRoom extends DurableObject<Env> {
     return this.startGame(now);
   }
 
-  private async startGame(now: number, ws?: WebSocket, adventure?: CourseId) {
+  private async startGame(now: number, ws?: WebSocket, adventure?: { course: CourseId; night: boolean }) {
     const d = this.data!;
     d.pickUntil = null;
     d.ready = [];
@@ -871,7 +875,14 @@ export class MinigolfRoom extends DurableObject<Env> {
     }
     // L'aventure : un parcours entier aux règles du parcours, sans toucher aux réglages de la table
     const cfg = adventure
-      ? { ...DEFAULT_CONFIG, pace: d.settings.minigolf.pace ?? DEFAULT_CONFIG.pace, course: adventure, holes: 9, adventure: true }
+      ? {
+          ...DEFAULT_CONFIG,
+          pace: d.settings.minigolf.pace ?? DEFAULT_CONFIG.pace,
+          course: adventure.course,
+          holes: 9,
+          adventure: true,
+          nuit: adventure.night,
+        }
       : { ...DEFAULT_CONFIG, ...d.settings.minigolf };
     // En tournée, une grande table joue tous en même temps : chacun son tour, un trou y durerait quatre ou cinq minutes
     // (une demi-minute par joueur et par coup), et la tournée attendrait cette table

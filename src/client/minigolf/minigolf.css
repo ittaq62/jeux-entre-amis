@@ -788,6 +788,17 @@
   padding: 2px 10px;
 }
 
+.mg-adv-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* La nuit d'un parcours, ouverte : un bouton bleu nuit et sa lune dorée */
+.mg-adv-night {
+  background: #1f2a52;
+  color: #f2d98a;
+}
+
 .mg-adv-num {
   display: grid;
   place-items: center;
@@ -812,9 +823,7 @@
 }
 
 .mg-adv-name strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* Les étoiles d'un parcours, trou par trou (le choix du parcours, la carte de fin) */

@@ -361,6 +361,7 @@ export function MinigolfGame({
         <div className="mg-cine" style={{ "--cine": `${cineMs}ms` } as CSSProperties} aria-live="polite">
           <span className="mg-cine-step">
             Parcours {COURSE_IDS.indexOf(ref.c) + 1} sur {COURSE_IDS.length}
+            {v.cfg.nuit ? " · de nuit" : ""}
           </span>
           <strong>{COURSES[ref.c].name}</strong>
           <p>{COURSES[ref.c].blurb}</p>

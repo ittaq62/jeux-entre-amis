@@ -62,6 +62,12 @@ export function courseStars(
   return { holes, total, max, min: Math.min(...holes) };
 }
 
+/** La nuit d'un parcours, dans l'aventure : elle s'ouvre quand chacun de ses trous a été joué au par (deux étoiles) */
+export function courseNightOpen(stars: GameStars | null | undefined, course: string): boolean {
+  const c = STAR_COURSES.find((x) => x.id === course);
+  return Boolean(c) && courseStars(stars, c!).min >= 2;
+}
+
 /** Le parcours s'ouvre-t-il dans l'aventure ? Le premier toujours ; les autres quand chaque trou du précédent a une étoile */
 export function courseOpen(stars: GameStars | null | undefined, course: string): boolean {
   const k = STAR_COURSES.findIndex((c) => c.id === course);

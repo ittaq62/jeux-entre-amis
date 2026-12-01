@@ -79,7 +79,7 @@ export type MinigolfClientMessage =
   | { t: "kick"; userId: string }
   | { t: "start" }
   /** L'aventure en solo : l'hôte, seul à la table, part sur un parcours ouvert (voir starCourses.ts) */
-  | { t: "adventure"; course: CourseId }
+  | { t: "adventure"; course: CourseId; night?: boolean }
   | { t: "chat"; text: string }
   | { t: "emote"; emote: string }
   | { t: "rematch" }

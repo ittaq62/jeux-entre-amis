@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { starsFor, validRule } from "../../stars.ts";
 import { COURSE_IDS, COURSES } from "./courses.ts";
 import { DEFAULT_CONFIG } from "./match.ts";
-import { courseOpen, courseStars, holeMap, MINIGOLF_STARS, STAR_COURSES } from "./starCourses.ts";
+import { courseNightOpen, courseOpen, courseStars, holeMap, MINIGOLF_STARS, STAR_COURSES } from "./starCourses.ts";
 import { challengeDone, challengeOf, countsForStars, holeStars, starItems } from "./stars.ts";
 
 describe("les étoiles d'un trou", () => {
@@ -73,6 +73,15 @@ describe("chaque trou, une carte du système commun", () => {
     expect(courseOpen({ maps: nine, total: 25, max: 216 }, "mer")).toBe(true);
     expect(courseOpen({ maps: nine, total: 25, max: 216 }, "montagne")).toBe(false);
     expect(courseOpen(null, "inconnu")).toBe(false);
+  });
+
+  it("la nuit d'un parcours s'ouvre quand chacun de ses trous a été joué au par", () => {
+    const at = (n: 1 | 2 | 3, last: 1 | 2 | 3) =>
+      Object.fromEntries(Array.from({ length: 9 }, (_, i) => [holeMap("jardin", i), { stars: i === 8 ? last : n, best: 2 }]));
+    expect(courseNightOpen(null, "jardin")).toBe(false);
+    expect(courseNightOpen({ maps: at(3, 1), total: 25, max: 216 }, "jardin")).toBe(false);
+    expect(courseNightOpen({ maps: at(2, 2), total: 18, max: 216 }, "jardin")).toBe(true);
+    expect(courseNightOpen({ maps: at(3, 3), total: 27, max: 216 }, "mer")).toBe(false);
   });
 });
 

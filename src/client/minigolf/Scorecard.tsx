@@ -244,7 +244,7 @@ export function Scorecard({
               {adventure && room.you.isHost && (
                 <button
                   className={`btn ${next && nextOpen ? "" : "btn-primary"}`}
-                  onClick={() => send({ t: "adventure", course: course.id })}
+                  onClick={() => send({ t: "adventure", course: course.id, night: Boolean(v.cfg.nuit) })}
                 >
                   Rejouer ce parcours
                 </button>
