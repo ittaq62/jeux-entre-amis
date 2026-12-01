@@ -24,6 +24,7 @@ import { sayRecipe } from "./recipeCard.ts";
 import { ToqueRuntime, type HudState } from "./runtime.ts";
 import type { ChefDress } from "./scene/KitchenScene.ts";
 import { KitchenSound } from "./sfx.ts";
+import { Babble, VOICES, type Mood, type VoiceId } from "./voice.ts";
 import { ToqueGameOver } from "./ToqueGameOver.tsx";
 import { HowToPlay } from "./ToqueHelp.tsx";
 import type { ToqueListeners } from "./useToqueRoom.ts";
@@ -367,6 +368,16 @@ export function ToqueGame({
   const gateClock = useGateClock(room.gate, serverOffset);
   useLoadedSignal(room.gate, room.you.seatId, prep.done && !story, send);
   const live = prep.done && gateClock.passed && room.status === "playing";
+  // La cinématique se joue dans la vraie cuisine, une fois prête ; si le service doit partir sans attendre (les autres
+  // ne nous attendent plus), elle s'arrête d'elle-même
+  const storyNow = story && prep.done && room.status === "playing";
+  const endStory = () => {
+    markArrivalSeen(kitchen);
+    setStory(false);
+  };
+  useEffect(() => {
+    if (story && room.gate && gateClock.passed) endStory();
+  }, [story, room.gate, gateClock.passed]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (live) return watchFirstSeconds("Toque !");
   }, [live]);
@@ -377,6 +388,16 @@ export function ToqueGame({
     const snd = new KitchenSound();
     snd.start();
     sound.current = snd;
+    // Les chefs poussent un petit cri (du charabia) aux grands moments de leur équipe, jamais trop souvent
+    const voice = new Babble();
+    let voiceAt = 0;
+    let voiceSeed = 1;
+    const cry = (c: number, mood: Mood, syll: number) => {
+      const now = performance.now();
+      if (now < voiceAt) return;
+      voiceAt = now + 2400;
+      voice.say(VOICES[`chef${Math.max(0, c) % 4}` as VoiceId], mood, voiceSeed++ * 977, { maxSyll: syll, gain: 0.75 });
+    };
     let nextFloat = 1;
     const rt = new ToqueRuntime(host.current, view, {
       mySeat: room.you.seatId,
@@ -410,8 +431,10 @@ export function ToqueGame({
               }
             }
             if (e.c === me) buzz("reussite");
+            if (me >= 0 && w2.chefs[me]?.team === team) cry(e.c, "fier", 4);
           } else if (e.k === "fail") {
             buzz("echec");
+            if (me >= 0 && w2.chefs[me]?.team === e.team) cry(me, "doute", 2);
           } else if (e.k === "splash") sc.effect("splash", e.x, e.y);
           else if (e.k === "hit" || e.k === "bump") {
             const c = w2.chefs[e.c];
@@ -420,8 +443,11 @@ export function ToqueGame({
               sc.bump(0.6);
               buzz("fort");
             }
-          } else if (e.k === "fire") sc.bump(0.35);
-          else if ((e.k === "take" || e.k === "put") && e.c === me) buzz("impact");
+          } else if (e.k === "fire") {
+            sc.bump(0.35);
+            const near = me >= 0 ? w2.chefs[me] : undefined;
+            if (near && k.team[e.cell] === near.team) cry(me, "panique", 6);
+          } else if ((e.k === "take" || e.k === "put") && e.c === me) buzz("impact");
         }
       },
     });
@@ -442,6 +468,7 @@ export function ToqueGame({
       listeners.current.onTick = undefined;
       rt.dispose();
       snd.stop();
+      voice.dispose();
       runtime.current = null;
       sound.current = null;
     };
@@ -515,14 +542,17 @@ export function ToqueGame({
   const theme = def.theme;
 
   return (
-    <div className={`tq-game ${touch && seated ? "is-touch" : ""}`} style={{ "--tq-accent": theme.accent } as CSSProperties}>
+    <div
+      className={`tq-game ${touch && seated ? "is-touch" : ""} ${storyNow ? "is-story" : ""}`}
+      style={{ "--tq-accent": theme.accent } as CSSProperties}
+    >
       <div ref={host} className="tq-stage" onPointerDown={() => unlockAudio()} />
-      {room.status === "playing" && (loadingShown(prep.done, gateClock) || story) && (
+      {room.status === "playing" && (!prep.done || (!story && loadingShown(prep.done, gateClock))) && (
         <GameLoading
           title="Toque !"
           theme={theme}
           share={prep.share}
-          done={prep.done && !story}
+          done={prep.done}
           gate={room.gate}
           serverOffset={serverOffset}
           players={room.seats
@@ -536,16 +566,7 @@ export function ToqueGame({
           </p>
         </GameLoading>
       )}
-      {story && room.status === "playing" && (
-        <Cinematic
-          kind="arrival"
-          kitchen={kitchen}
-          onDone={() => {
-            markArrivalSeen(kitchen);
-            setStory(false);
-          }}
-        />
-      )}
+      {storyNow && <Cinematic kind="arrival" kitchen={kitchen} scene={runtime.current?.scene ?? null} onDone={endStory} />}
       <FirstSecondsPanel />
 
       <header className="tq-top" ref={top}>

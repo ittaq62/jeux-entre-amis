@@ -1038,8 +1038,23 @@
   animation: tq-fade 0.5s ease-out;
 }
 
+/* Dans le jeu, la cuisine elle-même sert de décor : rien par-dessus que les bandes et la boîte de dialogue */
+.tq-cine.is-in-game {
+  position: absolute;
+  background: transparent;
+}
+
 body > .tq-cine {
   z-index: 300;
+}
+
+/* Pendant la cinématique, le haut de l'écran du service et les commandes au doigt se retirent */
+.tq-game.is-story .tq-top,
+.tq-game.is-story .tq-touch,
+.tq-game.is-story .tq-banner,
+.tq-game.is-story .tq-hazard,
+.tq-game.is-story .tq-float {
+  display: none;
 }
 
 .tq-cine-stage,
@@ -1052,13 +1067,23 @@ body > .tq-cine {
   display: block;
 }
 
+/* La scène propre (l'intro, le final) se dévoile une fois prête */
+.tq-cine-stage {
+  opacity: 0;
+  transition: opacity 0.8s ease-out;
+}
+
+.tq-cine.is-ready .tq-cine-stage {
+  opacity: 1;
+}
+
 .tq-cine-bars::before,
 .tq-cine-bars::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  height: 9vh;
+  height: 7vh;
   background: #000;
   animation: tq-bars 0.8s var(--ease-out) both;
 }
@@ -1071,92 +1096,277 @@ body > .tq-cine {
   bottom: 0;
 }
 
+/* Le titre : grand au milieu pendant le survol, puis il se range en haut */
 .tq-cine-title {
   position: absolute;
-  top: calc(9vh + 14px);
+  top: 42%;
   left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 4px;
+  padding: 12px 26px 14px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(12, 8, 6, 0.55), transparent 72%);
   font-family: var(--font-title);
-  font-size: clamp(22px, 4vw, 34px);
+  font-size: clamp(30px, 6vw, 58px);
+  line-height: 1.05;
   text-align: center;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
-  transform: translateX(-50%);
-  animation: tq-fade 1.2s ease-out both;
+  color: #fff6e2;
+  text-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.35),
+    0 6px 22px rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -50%);
+  transition:
+    top 0.7s var(--ease-out),
+    font-size 0.7s var(--ease-out),
+    transform 0.7s var(--ease-out);
+  animation: tq-cine-title 0.9s var(--ease-out) both;
+  pointer-events: none;
+}
+
+.tq-cine-title::after {
+  content: "";
+  width: 46%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--tq-accent, #ffd479), transparent);
 }
 
 .tq-cine-title small {
   font-family: var(--font-text);
-  font-size: 14px;
-  opacity: 0.8;
+  font-size: clamp(13px, 1.6vw, 16px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
 }
 
-.tq-cine-bubble {
+.tq-cine-title.is-small {
+  top: calc(7vh + 34px);
+  font-size: clamp(20px, 3vw, 28px);
+}
+
+@keyframes tq-cine-title {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -38%) scale(0.94);
+    letter-spacing: 0.08em;
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+    letter-spacing: 0;
+  }
+}
+
+/* La boîte de dialogue : le portrait dans son médaillon, le nom et le rôle, le texte, l'avancée des répliques */
+.tq-dlg {
   position: absolute;
   left: 50%;
-  bottom: calc(9vh + 18px + var(--safe-bottom, 0px));
-  width: min(640px, calc(100% - 32px));
-  min-height: 92px;
-  padding: 12px 18px 14px;
-  border-radius: 18px;
-  background: var(--tq-paper, #fbf5e6);
-  color: var(--tq-ink, #2a1e14);
-  box-shadow: 0 16px 30px -12px rgba(0, 0, 0, 0.8);
+  bottom: calc(7vh + 16px + var(--safe-bottom, 0px));
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  width: min(720px, calc(100% - 24px));
   transform: translateX(-50%);
+  animation: tq-dlg-in 0.32s var(--ease-out) both;
 }
 
-.tq-cine-bubble::after {
-  content: "";
-  position: absolute;
-  top: -10px;
-  left: 30%;
-  border: 10px solid transparent;
-  border-top: 0;
-  border-bottom-color: var(--tq-paper, #fbf5e6);
+.tq-dlg-face {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  margin-right: -18px;
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 4px solid var(--tq-accent, #ffd479);
+  border-radius: 50%;
+  background: #f6e8cc;
+  box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.8);
 }
 
-.tq-cine-bubble.is-brigade::after {
-  left: 66%;
+.tq-dlg-face > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.tq-cine-bubble.is-voice {
-  background: rgba(20, 14, 10, 0.78);
-  color: #fff8e8;
+.tq-dlg-card {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 18px 10px 30px;
+  border: 3px solid #3a2416;
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 25px, rgba(120, 90, 50, 0.06) 25px 26px), linear-gradient(180deg, #fffaf0, #f6ecd6);
+  color: #2a1e14;
+  box-shadow: 0 18px 34px -14px rgba(0, 0, 0, 0.85);
+}
+
+.tq-dlg-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-bottom: 4px;
+}
+
+.tq-dlg-who strong {
+  color: #a8441c;
+  font-family: var(--font-title);
+  font-size: calc(19px * var(--text-scale, 1));
+  font-weight: 400;
+}
+
+.tq-dlg-who small {
+  color: rgba(42, 30, 20, 0.62);
+  font-size: calc(13px * var(--text-scale, 1));
   font-style: italic;
 }
 
-.tq-cine-bubble.is-voice::after {
+.tq-dlg-text {
+  margin: 0;
+  font-size: calc(18px * var(--text-scale, 1));
+  font-weight: 500;
+  line-height: 1.42;
+}
+
+/* La suite du texte garde sa place (la boîte ne grandit pas pendant qu'il s'écrit) */
+.tq-dlg-rest {
+  visibility: hidden;
+}
+
+.tq-dlg-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.tq-dlg-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.tq-dlg-dots > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(42, 30, 20, 0.2);
+}
+
+.tq-dlg-dots > .is-done {
+  background: rgba(42, 30, 20, 0.5);
+}
+
+.tq-dlg-dots > .is-on {
+  width: 18px;
+  border-radius: 4px;
+  background: #a8441c;
+}
+
+.tq-dlg-hint {
+  color: rgba(42, 30, 20, 0.55);
+  font-size: 12.5px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.tq-dlg-hint.is-shown {
+  opacity: 1;
+  animation: tq-dlg-blink 1.4s ease-in-out infinite;
+}
+
+/* Le narrateur : pas de portrait, une bande sombre en italique */
+.tq-dlg.is-voice .tq-dlg-card {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(16, 11, 8, 0.82);
+  color: #fff6e2;
+  text-align: center;
+  font-style: italic;
+}
+
+.tq-dlg.is-voice .tq-dlg-foot {
+  justify-content: center;
+}
+
+.tq-dlg.is-voice .tq-dlg-hint {
   display: none;
 }
 
-.tq-cine-bubble strong {
-  display: block;
-  margin-bottom: 2px;
-  color: #a8441c;
-  font-family: var(--font-title);
-  font-size: 15px;
+@keyframes tq-dlg-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
 }
 
-.tq-cine-bubble p {
-  margin: 0;
-  font-size: calc(17px * var(--text-scale, 1));
-  line-height: 1.4;
-}
-
-.tq-cine-role {
-  position: absolute;
-  top: 12px;
-  right: 16px;
-  color: rgba(42, 30, 20, 0.6);
-  font-size: 12px;
-  font-style: italic;
+@keyframes tq-dlg-blink {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 .tq-cine-skip {
   position: absolute;
-  top: calc(9vh + 12px);
+  top: calc(7vh + 12px);
   right: calc(14px + var(--safe-right, 0px));
+}
+
+@media (max-width: 560px) {
+  .tq-dlg-face {
+    width: 64px;
+    height: 64px;
+    margin-right: -14px;
+    margin-bottom: 14px;
+    border-width: 3px;
+  }
+
+  .tq-dlg-card {
+    padding: 10px 12px 8px 22px;
+  }
+
+  .tq-dlg-text {
+    font-size: calc(16px * var(--text-scale, 1));
+  }
+
+  .tq-cine-title.is-small {
+    top: calc(7vh + 64px);
+  }
+}
+
+@media (max-height: 460px) {
+  .tq-cine-bars::before,
+  .tq-cine-bars::after {
+    height: 4vh;
+  }
+
+  .tq-dlg {
+    bottom: calc(4vh + 8px);
+  }
+
+  .tq-dlg-face {
+    width: 60px;
+    height: 60px;
+  }
+
+  .tq-dlg-text {
+    font-size: calc(15px * var(--text-scale, 1));
+    line-height: 1.32;
+  }
+
+  .tq-cine-title.is-small {
+    top: calc(4vh + 26px);
+  }
 }
 
 @keyframes tq-fade {
@@ -1171,9 +1381,6 @@ body > .tq-cine {
 @keyframes tq-bars {
   from {
     height: 0;
-  }
-  to {
-    height: 9vh;
   }
 }
 

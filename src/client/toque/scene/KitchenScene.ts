@@ -230,6 +230,7 @@ export class KitchenScene {
       );
       sprite.center.set(0.5, 0);
       sprite.renderOrder = 7;
+      sprite.visible = false;
       this.overlay.add(sprite);
       this.passSigns.push({ cell: i, sprite, team });
     }
