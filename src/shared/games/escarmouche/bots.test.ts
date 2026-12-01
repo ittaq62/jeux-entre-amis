@@ -232,5 +232,8 @@ describe("Escarmouche : entre bots, la capture du drapeau se joue vraiment, à c
       expect(sum("returns")).toBeGreaterThanOrEqual(1);
       for (const j of ["attaque", "defense", "porteur", "escorte", "reprise"] as FlagJob[]) expect(time(j), j).toBeGreaterThan(0);
     },
+    // Six parties entières par niveau : quelques secondes sur une machine au calme, plus de 15 (la limite commune) quand
+    // d'autres tests ou le serveur de développement tournent à côté
+    60_000,
   );
 });

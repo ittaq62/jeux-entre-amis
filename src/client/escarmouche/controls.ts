@@ -49,6 +49,13 @@ export class EscControls {
   scheme: Scheme = "clavier";
   /** Pendant les menus, le jeu n'écoute plus */
   paused = false;
+  /**
+   * Le jeu n'écoute pas : pendant les menus, et tant qu'une fenêtre est ouverte par-dessus le combat (les règles, un
+   * signalement…), sinon on tirerait ou on avancerait derrière elle
+   */
+  private get idle(): boolean {
+    return this.paused || document.querySelector(".modal-backdrop") !== null;
+  }
   /** Sensibilités (1 : normale) et axe vertical inversé */
   mouseSens = 1;
   touchSens = 1;
@@ -155,7 +162,7 @@ export class EscControls {
   private onContext = (e: Event) => e.preventDefault();
 
   private onMouseDown = (e: MouseEvent) => {
-    if (this.paused) return;
+    if (this.idle) return;
     if (!this.locked) {
       this.lock();
       return;
@@ -173,7 +180,7 @@ export class EscControls {
   };
 
   private onMouseMove = (e: MouseEvent) => {
-    if (!this.locked || this.paused) return;
+    if (!this.locked || this.idle) return;
     const dx = e.movementX;
     const dy = e.movementY;
     // Juste après la prise de la souris, certains navigateurs envoient le saut du curseur jusqu'au centre : on l'ignore
@@ -194,7 +201,7 @@ export class EscControls {
   };
 
   private onDown = (e: KeyboardEvent) => {
-    if (this.paused || !ALL_CODES.has(e.code)) return;
+    if (this.idle || !ALL_CODES.has(e.code)) return;
     const el = document.activeElement;
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
     e.preventDefault();
@@ -311,7 +318,11 @@ export class EscControls {
     }
     const board = this.on("board");
     this.tapped.clear();
-    if (this.paused) return { mx: 0, mz: 0, dyaw: 0, dpitch: 0, b: 0, board: false, scheme: this.scheme };
+    if (this.idle) {
+      // Une fenêtre s'ouvre alors que le jeu tient la souris : on la rend, pour pouvoir lire et cliquer
+      if (this.locked && !this.paused) this.unlock();
+      return { mx: 0, mz: 0, dyaw: 0, dpitch: 0, b: 0, board: false, scheme: this.scheme };
+    }
     return { mx, mz, dyaw, dpitch, b, board, scheme: this.scheme };
   }
 }
