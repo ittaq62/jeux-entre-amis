@@ -2607,6 +2607,34 @@ a.shop-item {
   min-width: 0;
 }
 
+/* Les joueurs (et le bloc propre au jeu) d'un côté, les onglets de l'autre : l'un sous l'autre sur un écran étroit */
+.lobby-side,
+.lobby-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Sur un écran large, deux colonnes : les joueurs à gauche, les règles à droite, montées en haut de l'écran au lieu de
+   venir sous la liste des joueurs (le salon d'une tournée défilait sur près de deux écrans à 1024 × 768) */
+@media (min-width: 980px) {
+  /* La barre du départ, en bas, n'y fait qu'une ligne (77 px) : 150 px de marge sous le salon faisaient défiler pour rien */
+  .lobby-body {
+    max-width: 1180px;
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+    padding-top: 18px;
+    padding-bottom: 104px;
+  }
+
+  .lobby-main .lobby-tabs {
+    margin-top: 0;
+  }
+}
+
 /* Les joueurs : le titre, « Ajouter un bot » et « Inviter » sur une ligne, les places dessous en grille */
 .lobby-players {
   padding: 18px 22px 16px;
@@ -2919,12 +2947,12 @@ a.shop-item {
   flex: none;
 }
 
-/* Les règles de la table */
+/* Les règles de la table : des écarts mesurés, pour que l'essentiel tienne sans défiler */
 .rules-sheet {
-  padding: 24px 26px 26px;
+  padding: 20px 22px 22px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 18px;
 }
 
 .rules-sheet h2 {
@@ -3382,6 +3410,17 @@ a.shop-item {
     gap: 12px;
   }
 
+  .lobby-side,
+  .lobby-main {
+    gap: 12px;
+  }
+
+  /* L'hôte qui ne peut pas encore lancer lit pourquoi ; les règles en une ligne reviennent quand il peut lancer (elles
+     sont aussi dans l'onglet) : la barre du bas reste basse */
+  .lobby-footer.has-hint .lobby-summary {
+    display: none;
+  }
+
   .lobby-players {
     padding: 14px 16px 12px;
   }
@@ -3433,7 +3472,8 @@ a.shop-item {
   }
 
   .rules-sheet {
-    padding: 22px 20px 24px;
+    padding: 16px 16px 18px;
+    gap: 16px;
   }
 
   .rules-two {

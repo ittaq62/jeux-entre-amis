@@ -37,6 +37,8 @@ export interface TableLobbyProps {
   seatNote?: (seat: SeatView, index: number) => string | null;
   /** Bloc propre au jeu sous la liste des joueurs (les équipes de la bataille navale…) */
   aside?: ReactNode;
+  /** Une ligne au pied de la liste des joueurs, dans son cadre (« Je préfère regarder » de la tournée) */
+  playersFoot?: ReactNode;
   /** Le salon d'une tournée plutôt que d'une table : ses mots, et pas de bots */
   kind?: "table" | "tour";
   /** Le vote pour lancer (tournée) : à côté du bouton de l'hôte, à la place de l'attente pour les autres */
@@ -52,7 +54,8 @@ type LobbyTab = "rules" | "look" | "help";
 /**
  * Le salon d'attente, le même pour tous les jeux et toujours dans le même ordre : en haut les joueurs, « Ajouter un
  * bot » et « Inviter » (le lien, le QR code et les amis en ligne au même endroit) ; dessous trois onglets, « Règles »
- * (l'essentiel, le reste replié), « Skin » et « Comment jouer » ; en bas le départ, avec les règles en une ligne.
+ * (l'essentiel, le reste replié), « Skin » et « Comment jouer » ; en bas le départ, avec les règles en une ligne. Sur un
+ * écran large, les joueurs passent dans une colonne à gauche et les onglets à droite : le salon tient sans défiler.
  */
 export function TableLobby({
   room,
@@ -73,6 +76,7 @@ export function TableLobby({
   startHint = "Il faut au moins deux joueurs : ajoute un bot pour commencer tout de suite.",
   seatNote,
   aside,
+  playersFoot,
   noBots = false,
   kind = "table",
   vote,
@@ -137,150 +141,156 @@ export function TableLobby({
       </header>
 
       <main className="lobby-body">
-        <section className="lobby-section panel lobby-players" aria-label={tour ? "Les joueurs" : "Autour de la table"}>
-          <div className="lobby-players-head">
-            <h2>
-              {tour ? "Les joueurs" : "Autour de la table"}
-              <span className="hint num">
-                {room.seats.length} sur {room.settings.maxPlayers}
-              </span>
-            </h2>
-            <div className="lobby-players-actions">
-              {canAddBot && (
-                <button className="btn btn-sm" onClick={() => send({ t: "addBot" })}>
-                  <Icon name="bot" size={16} /> Ajouter un bot
+        <div className="lobby-side">
+          <section className="lobby-section panel lobby-players" aria-label={tour ? "Les joueurs" : "Autour de la table"}>
+            <div className="lobby-players-head">
+              <h2>
+                {tour ? "Les joueurs" : "Autour de la table"}
+                <span className="hint num">
+                  {room.seats.length} sur {room.settings.maxPlayers}
+                </span>
+              </h2>
+              <div className="lobby-players-actions">
+                {canAddBot && (
+                  <button className="btn btn-sm" onClick={() => send({ t: "addBot" })}>
+                    <Icon name="bot" size={16} /> Ajouter un bot
+                  </button>
+                )}
+                <button className="btn btn-sm btn-primary" onClick={() => setInviteOpen(true)}>
+                  <Icon name="share" size={16} /> Inviter
+                  <span className="lobby-code" aria-label={`code ${room.code.split("").join(" ")}`}>
+                    {room.code}
+                  </span>
+                </button>
+              </div>
+            </div>
+            <ul className="seat-list seat-grid">
+              <AnimatePresence initial={false}>
+                {room.seats.map((seat, i) => {
+                  const note = seatNote?.(seat, i);
+                  return (
+                    <motion.li
+                      key={seat.id}
+                      className="seat-row"
+                      // Dans une tournée, les arrivées glissent en place ; les tables gardent leur liste fixe
+                      initial={tour ? { opacity: 0, x: -14 } : false}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={tour ? { opacity: 0, x: 14, transition: { duration: 0.18 } } : undefined}
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    >
+                      <Avatar avatar={seat.avatar} userId={seat.userId} photo={seat.photo} size={40} />
+                      <span className="row-text">
+                        <strong>
+                          <PlayerName name={seat.name} admin={seat.admin} suffix={seat.id === room.you.seatId ? " (toi)" : undefined} />
+                        </strong>
+                        <span className="hint">
+                          {[note, seat.isHost && "hôte", seat.kind === "bot" && "bot", seat.kind === "human" && !seat.connected && "absent"]
+                            .filter(Boolean)
+                            .join(", ") || " "}
+                        </span>
+                      </span>
+                      <span className="seat-actions">
+                        {seat.kind === "human" && seat.userId && seat.userId !== room.you.userId && (
+                          <FriendButton userId={seat.userId} pseudo={seat.name} />
+                        )}
+                        {(isHost || room.you.isAdmin) && seat.id !== room.you.seatId && (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() =>
+                              send(seat.kind === "bot" ? { t: "removeSeat", seatId: seat.id } : { t: "kick", userId: seat.userId! })
+                            }
+                          >
+                            {seat.kind === "bot" ? "Retirer" : "Exclure"}
+                          </button>
+                        )}
+                      </span>
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+              {emptySeats > 0 && (
+                <li className="seat-row is-empty">
+                  <span className="seat-empty-mark" />
+                  <span className="row-text">{emptySeats === 1 ? "Encore une place libre" : `Encore ${emptySeats} places libres`}</span>
+                </li>
+              )}
+            </ul>
+            {!seated &&
+              canTakeSeat &&
+              (room.seats.length < room.settings.maxPlayers || (tour && room.seats.some((x) => x.kind === "bot"))) && (
+                <button className="btn btn-primary btn-block" style={{ marginTop: 14 }} onClick={() => send({ t: "sit" })}>
+                  {tour ? "Jouer la tournée" : playing ? "Entrer sur le terrain" : "Prendre une place"}
                 </button>
               )}
-              <button className="btn btn-sm btn-primary" onClick={() => setInviteOpen(true)}>
-                <Icon name="share" size={16} /> Inviter
-                <span className="lobby-code" aria-label={`code ${room.code.split("").join(" ")}`}>
-                  {room.code}
-                </span>
-              </button>
-            </div>
-          </div>
-          <ul className="seat-list seat-grid">
-            <AnimatePresence initial={false}>
-              {room.seats.map((seat, i) => {
-                const note = seatNote?.(seat, i);
-                return (
-                  <motion.li
-                    key={seat.id}
-                    className="seat-row"
-                    // Dans une tournée, les arrivées glissent en place ; les tables gardent leur liste fixe
-                    initial={tour ? { opacity: 0, x: -14 } : false}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={tour ? { opacity: 0, x: 14, transition: { duration: 0.18 } } : undefined}
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                  >
-                    <Avatar avatar={seat.avatar} userId={seat.userId} photo={seat.photo} size={40} />
-                    <span className="row-text">
-                      <strong>
-                        <PlayerName name={seat.name} admin={seat.admin} suffix={seat.id === room.you.seatId ? " (toi)" : undefined} />
-                      </strong>
-                      <span className="hint">
-                        {[note, seat.isHost && "hôte", seat.kind === "bot" && "bot", seat.kind === "human" && !seat.connected && "absent"]
-                          .filter(Boolean)
-                          .join(", ") || " "}
-                      </span>
-                    </span>
-                    <span className="seat-actions">
-                      {seat.kind === "human" && seat.userId && seat.userId !== room.you.userId && (
-                        <FriendButton userId={seat.userId} pseudo={seat.name} />
-                      )}
-                      {(isHost || room.you.isAdmin) && seat.id !== room.you.seatId && (
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() =>
-                            send(seat.kind === "bot" ? { t: "removeSeat", seatId: seat.id } : { t: "kick", userId: seat.userId! })
-                          }
-                        >
-                          {seat.kind === "bot" ? "Retirer" : "Exclure"}
-                        </button>
-                      )}
-                    </span>
-                  </motion.li>
-                );
-              })}
-            </AnimatePresence>
-            {emptySeats > 0 && (
-              <li className="seat-row is-empty">
-                <span className="seat-empty-mark" />
-                <span className="row-text">{emptySeats === 1 ? "Encore une place libre" : `Encore ${emptySeats} places libres`}</span>
-              </li>
+            {!seated && !canTakeSeat && (
+              <p className="hint" style={{ marginTop: 12 }}>
+                {room.settings.lateJoin
+                  ? "La partie est lancée : tu la regardes, et tu pourras t'asseoir à la suivante."
+                  : "La table n'accepte plus personne en cours de route : tu regardes, et tu pourras t'asseoir à la prochaine partie."}
+              </p>
             )}
-          </ul>
-          {!seated &&
-            canTakeSeat &&
-            (room.seats.length < room.settings.maxPlayers || (tour && room.seats.some((x) => x.kind === "bot"))) && (
-              <button className="btn btn-primary btn-block" style={{ marginTop: 14 }} onClick={() => send({ t: "sit" })}>
-                {tour ? "Jouer la tournée" : playing ? "Entrer sur le terrain" : "Prendre une place"}
-              </button>
+            {room.spectators.length > 0 && (
+              <p className="hint" style={{ marginTop: 12 }}>
+                {tour ? "Regardent seulement" : "Regardent la partie"} : {room.spectators.map((sp) => sp.name).join(", ")}
+              </p>
             )}
-          {!seated && !canTakeSeat && (
-            <p className="hint" style={{ marginTop: 12 }}>
-              {room.settings.lateJoin
-                ? "La partie est lancée : tu la regardes, et tu pourras t'asseoir à la suivante."
-                : "La table n'accepte plus personne en cours de route : tu regardes, et tu pourras t'asseoir à la prochaine partie."}
-            </p>
-          )}
-          {room.spectators.length > 0 && (
-            <p className="hint" style={{ marginTop: 12 }}>
-              {tour ? "Regardent seulement" : "Regardent la partie"} : {room.spectators.map((sp) => sp.name).join(", ")}
-            </p>
-          )}
-        </section>
+            {playersFoot}
+          </section>
 
-        {aside}
-
-        <div className="lobby-tabs" role="tablist" aria-label="Le salon">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              id={`lobby-tab-${t.id}`}
-              role="tab"
-              type="button"
-              className={`lobby-tab ${shown === t.id ? "is-active" : ""}`}
-              aria-selected={shown === t.id}
-              aria-controls={`lobby-panel-${t.id}`}
-              onClick={() => setTab(t.id)}
-            >
-              <Icon name={t.icon} size={18} /> {t.label}
-            </button>
-          ))}
+          {aside}
         </div>
 
-        {/* Changer d'onglet fait apparaître son contenu en douceur (sauf « Effets réduits ») */}
-        <section
-          key={shown}
-          className="rules-sheet panel lobby-panel rise"
-          role="tabpanel"
-          id={`lobby-panel-${shown}`}
-          aria-labelledby={`lobby-tab-${shown}`}
-        >
-          {shown === "rules" ? (
-            <>
-              <RulesHeading room={room} tour={tour} />
-              {rules}
-              {moreRules && (
-                <>
-                  <button type="button" className="lobby-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-                    <Icon name={more ? "chevronUp" : "chevronDown"} size={18} />
-                    {more ? "Moins de règles" : "Plus de règles"}
-                  </button>
-                  {more && <div className="lobby-more-body">{moreRules}</div>}
-                </>
-              )}
-            </>
-          ) : shown === "look" ? (
-            look
-          ) : (
-            help
-          )}
-        </section>
+        <div className="lobby-main">
+          <div className="lobby-tabs" role="tablist" aria-label="Le salon">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                id={`lobby-tab-${t.id}`}
+                role="tab"
+                type="button"
+                className={`lobby-tab ${shown === t.id ? "is-active" : ""}`}
+                aria-selected={shown === t.id}
+                aria-controls={`lobby-panel-${t.id}`}
+                onClick={() => setTab(t.id)}
+              >
+                <Icon name={t.icon} size={18} /> {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Changer d'onglet fait apparaître son contenu en douceur (sauf « Effets réduits ») */}
+          <section
+            key={shown}
+            className="rules-sheet panel lobby-panel rise"
+            role="tabpanel"
+            id={`lobby-panel-${shown}`}
+            aria-labelledby={`lobby-tab-${shown}`}
+          >
+            {shown === "rules" ? (
+              <>
+                <RulesHeading room={room} tour={tour} />
+                {rules}
+                {moreRules && (
+                  <>
+                    <button type="button" className="lobby-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+                      <Icon name={more ? "chevronUp" : "chevronDown"} size={18} />
+                      {more ? "Moins de règles" : "Plus de règles"}
+                    </button>
+                    {more && <div className="lobby-more-body">{moreRules}</div>}
+                  </>
+                )}
+              </>
+            ) : shown === "look" ? (
+              look
+            ) : (
+              help
+            )}
+          </section>
+        </div>
       </main>
 
-      <footer className="lobby-footer">
+      {/* Quand l'hôte ne peut pas encore lancer, au téléphone, la raison passe avant les règles en une ligne */}
+      <footer className={`lobby-footer ${isHost && !canStart && room.status !== "playing" ? "has-hint" : ""}`}>
         {summary && room.status !== "playing" && (
           <p className="lobby-summary">
             <Icon name="list" size={16} /> <span>{summary}</span>
@@ -323,18 +333,22 @@ export function TableLobby({
   );
 }
 
-/** En-tête de l'onglet des règles : qui les a choisies. */
+/**
+ * En-tête de l'onglet des règles : qui les a choisies, pour ceux qui ne sont pas l'hôte. L'onglet dit déjà « Règles » :
+ * pas de grand titre en plus, il poussait les réglages vers le bas (le titre reste pour les lecteurs d'écran).
+ */
 function RulesHeading({ room, tour }: { room: LobbyRoom; tour: boolean }) {
   const host = room.seats.find((x) => x.isHost);
+  // Le titre caché est hors du flux : il n'ajoute pas d'écart en haut du cadre
   return (
-    <div>
-      <h2>{tour ? "Règles de la tournée" : "Règles de la table"}</h2>
+    <>
+      <h2 className="visually-hidden">{tour ? "Règles de la tournée" : "Règles de la table"}</h2>
       {!room.you.isHost && (
-        <p className="hint" style={{ margin: "4px 0 0" }}>
+        <p className="hint" style={{ margin: 0 }}>
           Choisies par {host?.name ?? "l'hôte"}.
         </p>
       )}
-    </div>
+    </>
   );
 }
 
