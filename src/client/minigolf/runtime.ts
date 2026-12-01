@@ -899,6 +899,7 @@ export class GolfRuntime {
 
   private onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+    if (modalOpen()) return;
     const k = keyOf(e);
     this.keys.add(k);
     if (k === "v") this.toggleOverview();
@@ -916,7 +917,7 @@ export class GolfRuntime {
 
   /** Les flèches tournent la caméra autour de sa balle (Maj : doucement) ; pendant qu'il tire sa balle, elles affinent */
   private keysTurn(dt: number) {
-    if (this.paused) return;
+    if (this.paused || modalOpen()) return;
     const slow = this.keys.has("Shift") ? 0.25 : 1;
     let turn = 0;
     if (this.keys.has("ArrowLeft") || this.keys.has("q") || this.keys.has("a")) turn -= 1;
@@ -955,6 +956,14 @@ function clamp(v: number, lo: number, hi: number): number {
 /** Un angle ramené entre -π et π */
 function wrap(a: number): number {
   return a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+}
+
+/**
+ * Une fenêtre est ouverte (les règles, les réglages, un signalement…) : ses touches sont à elle, la partie ne bouge pas
+ * derrière (ni la vue du trou, ni la caméra)
+ */
+function modalOpen(): boolean {
+  return Boolean(globalThis.document?.querySelector?.(".modal-backdrop"));
 }
 
 /** La touche, sans majuscule (Maj ne la change pas) */

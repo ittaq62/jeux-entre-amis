@@ -5,8 +5,9 @@ import { MINIGOLF_MAX_PLAYERS, type MinigolfClientMessage, type MinigolfRoomView
 import { applyDrawnRules } from "../../shared/randomRules.ts";
 import { TOUR_TEAMS } from "../../shared/tour.ts";
 import { colorOf } from "../../shared/games/minigolf/looks.ts";
+import { RulesButton } from "../components/RulesButton.tsx";
 import { Check, Options } from "../components/ui.tsx";
-import { drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
+import { DrawnRulesNote, drawLock, RandomRulesField, tableDraw } from "../game/RandomRules.tsx";
 import { TableLobby, TableSize } from "../game/TableLobby.tsx";
 import { AdventurePanel, HoleStarStrip } from "./Adventure.tsx";
 import { BallPicker } from "./BallPicker.tsx";
@@ -30,6 +31,69 @@ const TURN_HINTS: Record<Pace, string> = {
   long: "45 secondes pour jouer son coup.",
 };
 
+/**
+ * Les règles d'une partie en une ligne : à côté du départ au salon, et dans « Règles » pendant la partie. En partie, le
+ * parcours tiré au hasard se nomme (playing : celui du trou joué)
+ */
+function minigolfSummary(s: MinigolfConfig, playing?: CourseId): string {
+  const courseName =
+    s.course === "melange"
+      ? "trous mélangés"
+      : s.course === "hasard"
+        ? playing
+          ? COURSES[playing].name
+          : "parcours au hasard"
+        : COURSES[s.course].name;
+  return [
+    s.adventure ? "l'aventure" : null,
+    `${s.holes} trous`,
+    courseName,
+    s.adventure ? null : s.turns ? "chacun son tour" : "tous en même temps",
+    s.mirror ? "à l'envers" : null,
+    s.lune ? "sur la lune" : null,
+    s.glace ? "tout glisse" : null,
+    s.bonus ? "bulles bonus" : null,
+    s.nuit ? "de nuit" : null,
+    s.teams ? "en équipes" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * « Règles » pendant la partie, le bouton commun : les règles de la partie jouée (cfg, celle de la partie : le tirage au
+ * sort, l'aventure et la tournée y sont déjà), puis « Comment jouer » comme au salon. Ouvert ou non, tenu par la partie :
+ * le menu l'ouvre aussi, et la visée s'arrête tant qu'il est ouvert
+ */
+export function MinigolfRulesButton({
+  room,
+  cfg,
+  course,
+  open,
+  onOpenChange,
+}: {
+  room: MinigolfRoomView;
+  cfg: MinigolfConfig;
+  course: CourseId;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <RulesButton
+      className="btn btn-sm btn-ghost mg-icon-btn"
+      summary={minigolfSummary(cfg, course)}
+      drawn={<DrawnRulesNote room={room} />}
+      teams={
+        cfg.teams ? `les ${TOUR_TEAMS[0]} contre les ${TOUR_TEAMS[1]}, et à chaque trou seule la meilleure balle de l'équipe compte.` : null
+      }
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <HowToPlay />
+    </RulesButton>
+  );
+}
+
 interface Props {
   room: MinigolfRoomView;
   send: (msg: MinigolfClientMessage) => void;
@@ -47,23 +111,7 @@ export function MinigolfLobby({ room, send, ...rest }: Props) {
   const update = (patch: Partial<MinigolfConfig>) => send({ t: "settings", settings: patch });
   const mine = room.you.seatId ? room.teams[room.you.seatId] : undefined;
   const ready = readyCourses();
-  const courseName = s.course === "hasard" ? "parcours au hasard" : s.course === "melange" ? "trous mélangés" : COURSES[s.course].name;
-  const house = [
-    s.mirror ? "à l'envers" : null,
-    s.lune ? "sur la lune" : null,
-    s.glace ? "tout glisse" : null,
-    s.bonus ? "bulles bonus" : null,
-    s.nuit ? "de nuit" : null,
-  ].filter(Boolean);
-  const summary = [
-    `${s.holes} trous`,
-    courseName,
-    s.turns ? "chacun son tour" : "tous en même temps",
-    ...house,
-    s.teams ? "en équipes" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = minigolfSummary(s);
 
   const rule = (key: "mirror" | "lune" | "glace" | "bonus" | "nuit", title: string, hint: string) => (
     <div className={`rule-row ${locked(key) ? "is-forced" : ""}`} onClick={() => isHost && !locked(key) && update({ [key]: !s[key] })}>

@@ -19,7 +19,7 @@ import { watchFirstSeconds } from "../lib/firstSeconds.ts";
 import { useGateClock, useLoadedSignal } from "../lib/loadGate.ts";
 import { nextFrame } from "../lib/prepare.ts";
 import { MINIGOLF_COACH } from "./coach.ts";
-import { HowToPlay } from "./MinigolfHelp.tsx";
+import { MinigolfRulesButton } from "./MinigolfLobby.tsx";
 import { GolfRuntime, MIN_PULL, type HudState, type RuntimeEvent } from "./runtime.ts";
 import { Scorecard, scoreName } from "./Scorecard.tsx";
 import * as sfx from "./sfx.ts";
@@ -443,15 +443,7 @@ export function MinigolfGame({
             <span className="mg-btn-label">Vue du trou</span>
           </button>
           {/* Les règles, à portée de main pendant la partie (la partie continue pendant qu'on les lit) */}
-          <button
-            className="btn btn-sm btn-ghost mg-icon-btn"
-            onClick={() => setHelp(true)}
-            aria-label="Règles du jeu"
-            title="Règles du jeu"
-            aria-haspopup="dialog"
-          >
-            <Icon name="info" size={18} />
-          </button>
+          <MinigolfRulesButton room={room} cfg={v.cfg} course={ref.c} open={help} onOpenChange={setHelp} />
           <SoundButton className="btn btn-sm btn-ghost mg-icon-btn mg-sound-btn" />
           <button className="btn btn-sm btn-ghost mg-icon-btn" onClick={onOpenChat} aria-label="Discussion">
             <Icon name="chat" size={18} />
@@ -569,18 +561,6 @@ export function MinigolfGame({
           <button className="menu-item is-danger" onClick={onLeave}>
             <Icon name="door" size={18} /> {bridge ? "Quitter la tournée" : "Quitter la table"}
           </button>
-        </div>
-      )}
-
-      {help && (
-        <div className="mg-help-backdrop" onClick={() => setHelp(false)}>
-          <div className="panel panel-pad mg-help" onClick={(e) => e.stopPropagation()}>
-            <h2>Comment jouer</h2>
-            <HowToPlay />
-            <button className="btn btn-primary" onClick={() => setHelp(false)}>
-              Compris
-            </button>
-          </div>
         </div>
       )}
     </div>

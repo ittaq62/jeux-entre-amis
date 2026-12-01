@@ -583,22 +583,6 @@
   font-size: 12px;
 }
 
-.mg-help-backdrop {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.45);
-}
-
-.mg-help {
-  width: min(560px, 100%);
-  max-height: 90dvh;
-  overflow-y: auto;
-  color: var(--text);
-}
-
 /* La carte des scores (entre deux trous, et à la fin) */
 .mg-scores {
   position: absolute;
