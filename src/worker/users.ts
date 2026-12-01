@@ -40,7 +40,7 @@ import type { NavalMode, NavalSettings, NavalStats } from "../shared/games/naval
 import type { FriendEntry, GameId, Me, PublicUser, TableGame } from "../shared/protocol.ts";
 import type { TourGameLine, TourGameResult, TourSettings } from "../shared/tour.ts";
 import type { PlayerStats, UnoSettings } from "../shared/games/uno/engine.ts";
-import { gameCredit, sharedRanks, wonGame } from "../shared/ranking.ts";
+import { gameCredit, sharedRanks, timedPoints, wonGame } from "../shared/ranking.ts";
 import { usableWear } from "../shared/shop.ts";
 import type { UserRow } from "./auth.ts";
 import { albumSummary } from "./cards.ts";
@@ -277,6 +277,11 @@ export interface GameRecordPlayer {
   eliminated: boolean;
   /** Plus à la table à la fin (parti, déconnecté, absent : un bot jouait pour lui) : la partie ne compte pas pour sa série */
   absent?: boolean;
+  /**
+   * Quand il s'est assis, s'il est arrivé la partie commencée (Crampons, Escarmouche) : ses points se comptent sur le temps
+   * qu'il a joué, pas sur toute la partie. Une heure d'avant le départ ne change rien.
+   */
+  joinedAt?: number | null;
   /** Équipe en 2 contre 2 */
   team?: number | null;
   stats:
@@ -328,7 +333,7 @@ export interface CramponsRecordStats {
 }
 
 /** Elo de chaque joueur humain après la partie, et ce qu'il a gagné ou perdu */
-export type EloResults = Record<string, { elo: number; delta: number }>;
+export type EloResults = Record<string, { elo: number; delta: number; points: number; minutes: number }>;
 
 /** Stats d'une course de Bolides, avec son temps (0 : pas arrivé) */
 export type BolidesRecordStats = RacerStats & { time: number };
@@ -674,15 +679,17 @@ export async function recordGame(db: D1Database, rec: GameRecord): Promise<{ unl
   const unlocked: Record<string, string[]> = {};
   for (const p of humans) {
     const prev = byUser.get(p.userId!);
+    // Le temps qu'il a joué : de son arrivée (le départ, ou plus tard s'il a rejoint en cours) à la fin
+    const playedMs = Math.max(0, rec.endedAt - Math.max(rec.startedAt, p.joinedAt ?? rec.startedAt));
     // Une égalité générale (tout le monde premier) n'est la victoire de personne ; un joueur parti ne touche rien de ce que
-    // le bot a gagné pour lui (il garde ses pertes d'Elo)
-    let credit = gameCredit(rec.players, p, deltas[p.userId!] ?? 0);
-    // Toque ! en brigade : pas d'adversaire ; les étoiles du service font les points (dix par étoile) et la « victoire »
+    // le bot a gagné pour lui (il garde ses pertes d'Elo) ; les points suivent le temps joué
+    let credit = gameCredit(rec.players, p, deltas[p.userId!] ?? 0, playedMs);
+    // Toque ! en brigade : pas d'adversaire ; les étoiles du service font le résultat (dix par étoile) et la « victoire »
     if (rec.game === "toque" && rec.coopStars !== undefined) {
       const stars = Math.max(0, Math.min(3, Math.round(rec.coopStars)));
       credit = p.absent
         ? { won: false, points: 0, eloDelta: 0, achievements: false }
-        : { won: stars >= 1, points: stars * 10, eloDelta: 0, achievements: true };
+        : { won: stars >= 1, points: timedPoints(stars * 10, playedMs), eloDelta: 0, achievements: true };
     }
     const won = credit.won;
     const played = (prev?.played ?? 0) + 1;
@@ -763,7 +770,7 @@ export async function recordGame(db: D1Database, rec: GameRecord): Promise<{ unl
       earnedIds = earnedNavalAchievements({ won, mode: rec.mode, afloat: stats.afloat, out: p.eliminated, stats, played });
     }
     const delta = credit.eloDelta;
-    elo[p.userId!] = { elo: ratingOf(p) + delta, delta };
+    elo[p.userId!] = { elo: ratingOf(p) + delta, delta, points: credit.points, minutes: Math.floor(playedMs / 60_000) };
     statements.push(
       db
         .prepare(
@@ -795,6 +802,17 @@ export async function recordGame(db: D1Database, rec: GameRecord): Promise<{ unl
     }
   }
   await db.batch(statements);
+  // Ce que la partie a rapporté à chacun, pour son historique : à part, pour que la partie reste enregistrée même sans la
+  // migration 0016
+  try {
+    await db.batch(
+      humans.map((p) =>
+        db.prepare("UPDATE game_players SET points = ? WHERE game_id = ? AND seat = ?").bind(elo[p.userId!]!.points, gameId, p.seat),
+      ),
+    );
+  } catch (err) {
+    console.error("Points de la partie non notés dans l'historique", err);
+  }
   // La série de chacun : à part, pour que la partie reste enregistrée même si ça échoue
   try {
     await recordPlayDays(db, { game: rec.game, startedAt: rec.startedAt, endedAt: rec.endedAt, players: humans });
@@ -1076,6 +1094,39 @@ function statsSummary(row: StatsRow | undefined) {
   };
 }
 
+/**
+ * Les dernières parties d'un joueur, avec ce que chacune lui a rapporté (null pour une partie d'avant la migration 0016,
+ * ou si la migration manque : l'historique les recalcule avec l'ancien barème)
+ */
+async function recentGames(db: D1Database, userId: string) {
+  const query = (withPoints: boolean) =>
+    db
+      .prepare(
+        `SELECT g.id, g.game, g.variant, g.ended_at, g.player_count, gp.rank, gp.score, ${withPoints ? "gp.points" : "NULL AS points"},
+           (SELECT json_group_array(json_object('name', p2.name, 'rank', p2.rank, 'bot', p2.is_bot))
+              FROM game_players p2 WHERE p2.game_id = g.id) AS players
+         FROM game_players gp JOIN games g ON g.id = gp.game_id
+         WHERE gp.user_id = ? ORDER BY g.ended_at DESC LIMIT 12`,
+      )
+      .bind(userId)
+      .all<{
+        id: string;
+        game: GameId;
+        variant: string;
+        ended_at: number;
+        player_count: number;
+        rank: number;
+        score: number;
+        points: number | null;
+        players: string;
+      }>();
+  try {
+    return await query(true);
+  } catch {
+    return await query(false);
+  }
+}
+
 export async function userProfile(db: D1Database, user: UserRow) {
   const album = await albumSummary(db, user.id);
   const [statRows, achievements, recent, tours] = await Promise.all([
@@ -1087,25 +1138,7 @@ export async function userProfile(db: D1Database, user: UserRow) {
       achievement: string;
       unlocked_at: number;
     }>(),
-    db
-      .prepare(
-        `SELECT g.id, g.game, g.variant, g.ended_at, g.player_count, gp.rank, gp.score,
-           (SELECT json_group_array(json_object('name', p2.name, 'rank', p2.rank, 'bot', p2.is_bot))
-              FROM game_players p2 WHERE p2.game_id = g.id) AS players
-         FROM game_players gp JOIN games g ON g.id = gp.game_id
-         WHERE gp.user_id = ? ORDER BY g.ended_at DESC LIMIT 12`,
-      )
-      .bind(user.id)
-      .all<{
-        id: string;
-        game: GameId;
-        variant: string;
-        ended_at: number;
-        player_count: number;
-        rank: number;
-        score: number;
-        players: string;
-      }>(),
+    recentGames(db, user.id),
     db
       .prepare(
         `SELECT t.id, t.ended_at, t.player_count, json_array_length(t.games) AS game_count, tp.rank, tp.points, tp.wins
@@ -1174,6 +1207,7 @@ export async function userProfile(db: D1Database, user: UserRow) {
       players: r.player_count,
       rank: r.rank,
       score: r.score,
+      points: r.points,
       table: (JSON.parse(r.players) as { name: string; rank: number; bot: number }[])
         .sort((a, b) => a.rank - b.rank)
         .map((p) => ({ name: p.name, rank: p.rank, bot: p.bot === 1 })),

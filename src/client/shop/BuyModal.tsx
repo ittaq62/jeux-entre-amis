@@ -55,7 +55,11 @@ export function BuyModal({
               <dd className="num">{points(balance)}</dd>
             </div>
           </dl>
-          {missing > 0 && <p className="hint buy-missing">Il te manque {points(missing)} : chaque partie bien placée t'en rapporte.</p>}
+          {missing > 0 && (
+            <p className="hint buy-missing">
+              Il te manque {points(missing)} : chaque partie t'en rapporte, selon ton résultat et le temps joué.
+            </p>
+          )}
           <button className="btn btn-primary btn-block" disabled={missing > 0 || busy} onClick={() => void confirm()}>
             <Icon name="coin" size={18} /> {missing > 0 ? "Pas assez de points" : `Acheter pour ${points(item.price)}`}
           </button>

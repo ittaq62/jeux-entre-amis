@@ -6,7 +6,6 @@ import { cupStandings } from "../../shared/games/bolides/race.ts";
 import { raceTitles } from "../../shared/games/bolides/titles.ts";
 import { TRACKS } from "../../shared/games/bolides/track.ts";
 import type { BolidesRoomView } from "../../shared/protocol.ts";
-import { rankingPoints } from "../../shared/ranking.ts";
 import { AdminBadge } from "../components/AdminBadge.tsx";
 import { EveningLine } from "../components/EveningLine.tsx";
 import { Avatar } from "../components/Avatar.tsx";
@@ -56,9 +55,6 @@ export function BolidesGameOver({ room, onRematch, onLobby, onLeave, onInspect }
     return () => clearTimeout(t);
   }, [won, cupWon, reduced]);
 
-  const placed = ranking.map((id) => ({ id, rank: ranks[id] ?? ranking.length, isBot: seatOf(id)?.kind !== "human" }));
-  const mine = placed.find((p) => p.id === me && !p.isBot);
-  const earned = mine ? rankingPoints(placed, mine) : null;
   const voted = room.rematch.includes(room.you.userId);
   const mode = room.tour ? "course" : g.settings.mode;
   const cup = room.cup;
@@ -86,14 +82,7 @@ export function BolidesGameOver({ room, onRematch, onLobby, onLeave, onInspect }
             <p className="hint" style={{ margin: "4px 0 0" }}>
               {summary}
             </p>
-            {earned !== null &&
-              (earned > 0 ? (
-                <p className="gameover-points">
-                  <strong className="num">+{earned}</strong> points au classement
-                </p>
-              ) : (
-                <p className="gameover-points">Pas de point au classement cette fois.</p>
-              ))}
+            {/* L'Elo, et les points que la course a rapportés (le serveur les compte d'après le temps joué) */}
             <EloLine result={room.results?.[room.you.userId]} />
           </div>
         </div>

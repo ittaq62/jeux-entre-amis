@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { BUYABLE, groupOf, sideName, SQUARES, teamName } from "../../shared/games/capitale/board.ts";
 import { teamPlay, teamRules } from "../../shared/games/capitale/engine.ts";
 import type { CapitaleRoomView } from "../../shared/protocol.ts";
-import { rankingPoints } from "../../shared/ranking.ts";
 import { AdminBadge } from "../components/AdminBadge.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { EloLine } from "../game/EloLine.tsx";
@@ -51,9 +50,6 @@ export function CapitaleGameOver({ room, onRematch, onLobby, onLeave, onInspect 
     return () => clearTimeout(t);
   }, [won, reduced]);
 
-  const placed = ranking.map((id) => ({ id, rank: ranks[id] ?? ranking.length, isBot: seatOf(id)?.kind !== "human" }));
-  const mine = placed.find((p) => p.id === me && !p.isBot);
-  const earned = mine ? rankingPoints(placed, mine) : null;
   const names = winners.map((id) => seatOf(id)?.name ?? "?").join(" et ");
   const outcome = g.outcome ?? null;
   const mono = outcome?.monopoly ?? null;
@@ -111,16 +107,9 @@ export function CapitaleGameOver({ room, onRematch, onLobby, onLeave, onInspect 
               Capitale, {g.settings.end === "timed" ? `partie de ${g.settings.minutes} minutes` : "jusqu'à la faillite"}, {g.round} tour
               {g.round > 1 ? "s" : ""}
             </p>
-            {earned !== null &&
-              (earned > 0 ? (
-                <p className="gameover-points">
-                  {/* Sous le portrait du gagnant : on dit que ces points sont les siens à soi */}
-                  Pour toi&nbsp;: <strong className="num">+{earned}</strong> points au classement
-                </p>
-              ) : (
-                <p className="gameover-points">Pour toi&nbsp;: pas de point au classement cette fois.</p>
-              ))}
-            <EloLine result={room.results?.[room.you.userId]} />
+            {/* Sous le portrait du gagnant : on dit que cet Elo et ces points (comptés par le serveur d'après le temps joué)
+                sont les siens à soi */}
+            <EloLine result={room.results?.[room.you.userId]} lead="Pour toi" />
           </div>
         </div>
 

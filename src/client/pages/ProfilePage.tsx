@@ -71,6 +71,8 @@ interface Profile {
     players: number;
     rank: number;
     score: number;
+    /** Ce que la partie lui a rapporté, noté à la fin ; null pour une partie d'avant ce barème */
+    points?: number | null;
     table: { name: string; rank: number; bot: boolean }[];
   }[];
 }
@@ -811,8 +813,12 @@ const dayMonth = (ts: number) =>
     ...(new Date(ts).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
   });
 
-/** Points rapportés par une partie de l'historique, avec le barème du classement. */
+/**
+ * Points rapportés par une partie de l'historique : ceux notés à la fin (ils suivent le temps joué), ou, pour une partie
+ * d'avant ce barème, ceux de l'ancien, recalculés d'après les places.
+ */
 function gamePoints(g: Profile["recent"][number]): number {
+  if (typeof g.points === "number") return g.points;
   const players = g.table.map((p) => ({ rank: p.rank, isBot: p.bot }));
   return rankingPoints(players, players.find((p) => p.rank === g.rank) ?? { rank: 0, isBot: false });
 }

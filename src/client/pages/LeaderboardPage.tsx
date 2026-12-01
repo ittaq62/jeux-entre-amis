@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { TABLE_NAMES, type PublicUser, type TableGame } from "../../shared/protocol.ts";
 import { BOT_ELO, ELO_START } from "../../shared/elo.ts";
 import { formatSprint } from "../lib/countdown.ts";
-import { RANKING_POINTS } from "../../shared/ranking.ts";
+import { POINTS_TIME, RANKING_POINTS } from "../../shared/ranking.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { PlayerName } from "../components/AdminBadge.tsx";
 import { Avatar } from "../components/Avatar.tsx";
@@ -26,6 +26,18 @@ interface Entry {
 type Sort = "points" | "elo" | "sprint";
 /** Un jeu, la tournée, ou tous les jeux (leurs points additionnés) */
 type Board = TableGame | "all";
+
+/** Comment une partie rapporte des points (shared/ranking.ts), en clair */
+function PointsRule() {
+  return (
+    <>
+      Une partie rapporte selon ton résultat et le temps joué : pour {POINTS_TIME.refMinutes} minutes, {RANKING_POINTS.win} points si tu
+      gagnes, {RANKING_POINTS.human} par joueur terminé derrière toi ({POINTS_TIME.opponents * RANKING_POINTS.human} au plus) et{" "}
+      {POINTS_TIME.presence} pour être resté jusqu'au bout ; face à des bots, la victoire et la place comptent moitié. Une partie plus
+      courte rapporte moins, une plus longue davantage, jusqu'à {POINTS_TIME.capMinutes} minutes.
+    </>
+  );
+}
 
 export function LeaderboardPage() {
   const me = useSession((s) => s.user);
@@ -137,9 +149,7 @@ export function LeaderboardPage() {
         <p className="hint" style={{ margin: 0, maxWidth: "62ch" }}>
           {overall ? (
             <>
-              Les points de tous tes jeux additionnés : chaque joueur que tu termines devant te rapporte {RANKING_POINTS.human} points (
-              {RANKING_POINTS.bot} si c'est un bot), et la victoire en ajoute {RANKING_POINTS.win}. Ils ne baissent jamais. L'Elo, lui, se
-              regarde jeu par jeu.
+              Les points de tous tes jeux additionnés. <PointsRule /> Ils ne baissent jamais. L'Elo, lui, se regarde jeu par jeu.
             </>
           ) : tour ? (
             <>
@@ -149,8 +159,7 @@ export function LeaderboardPage() {
             <>Le meilleur temps de chacun au solo 40 lignes, du plus rapide au plus lent.</>
           ) : sort === "points" ? (
             <>
-              Chaque joueur que tu termines devant te rapporte {RANKING_POINTS.human} points ({RANKING_POINTS.bot} si c'est un bot), et la
-              victoire en ajoute {RANKING_POINTS.win}. Les points ne baissent jamais.
+              <PointsRule /> Les points ne baissent jamais.
             </>
           ) : (
             <>

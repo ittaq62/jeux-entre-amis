@@ -114,7 +114,7 @@ export function AlbumPage() {
             )}
             <span className="hint">
               {loaded && short > 0
-                ? `Tu as ${points(balance)} : il t'en manque ${short} pour un paquet. Chaque partie bien placée t'en rapporte.`
+                ? `Tu as ${points(balance)} : il t'en manque ${short} pour un paquet. Chaque partie t'en rapporte, selon ton résultat et le temps joué.`
                 : `Tu as ${points(balance)}.`}
             </span>
           </div>

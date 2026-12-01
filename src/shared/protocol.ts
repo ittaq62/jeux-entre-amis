@@ -244,6 +244,10 @@ export interface SpectatorView {
 export interface EloResult {
   elo: number;
   delta: number;
+  /** Les points de classement que la partie a rapportés (ils suivent le temps joué, voir shared/ranking.ts) */
+  points?: number;
+  /** Les minutes qu'il a jouées, arrondies en dessous */
+  minutes?: number;
 }
 
 export interface RoomView {

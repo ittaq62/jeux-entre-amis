@@ -268,8 +268,8 @@ export function ShopPage() {
               <strong className="num">{fr(balance)}</strong> point{balance > 1 ? "s" : ""} à dépenser
             </p>
             <p className="hint">
-              Chaque partie bien placée t'en rapporte. Prends ce que tu veux, dans l'ordre que tu veux : dépenser ne change rien à ton
-              classement. Ils servent aussi à ouvrir des paquets de cartes : <Link href="/album">voir l'album</Link>.
+              Chaque partie t'en rapporte, selon ton résultat et le temps joué. Prends ce que tu veux, dans l'ordre que tu veux : dépenser
+              ne change rien à ton classement. Ils servent aussi à ouvrir des paquets de cartes : <Link href="/album">voir l'album</Link>.
             </p>
           </div>
         </section>
