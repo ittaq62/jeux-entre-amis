@@ -966,6 +966,8 @@ export class KitchenScene {
   }
 
   private bar(x: number, y: number, z: number, k: number, color: string, icon: "ok" | "warn" | "fire" | null, iconOnly = false) {
+    // Pas de jauge sur une affiche ni dans une cinématique (comme les noms)
+    if (!this.showNames) return;
     let b = this.bars.find((x) => !x.used);
     if (!b) {
       const mk = (c: string, center?: [number, number]) => {

@@ -1,4 +1,9 @@
-/* L'illustration de Toque ! sur l'accueil */
+/* ------------------------------------------------------------------ */
+/* L'accueil : l'affiche de Toque ! (image du jeu) et ce qui y vit     */
+/* Les styles de base sont l'image fixe (« Effets réduits ») ; tout    */
+/* s'arrête hors de l'écran (banners.css).                             */
+/* ------------------------------------------------------------------ */
+
 .tq-preview {
   position: absolute;
   inset: 0;
@@ -6,96 +11,239 @@
   background: radial-gradient(ellipse at 50% 60%, #c7743c, #2a140a 72%);
 }
 
+/* La caméra s'approche lentement de la marmite et du passe, puis recule */
+.tq-preview-frame {
+  position: absolute;
+  inset: 0;
+  transform-origin: 62% 46%;
+  animation: tq-pv-travel 13s ease-in-out infinite alternate;
+}
+
+@keyframes tq-pv-travel {
+  to {
+    scale: 1.07;
+  }
+}
+
+.tq-preview picture,
 .tq-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tq-preview img {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.tq-pv-life {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 50%;
-  animation: tq-preview-drift 26s ease-in-out infinite alternate;
 }
 
-/* La lumière chaude des fourneaux, qui vacille un peu */
-.tq-preview-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 50% 34% at 46% 58%, rgba(255, 176, 92, 0.22), transparent 70%);
-  mix-blend-mode: screen;
-  animation: tq-preview-glow 3.2s ease-in-out infinite alternate;
-  pointer-events: none;
+.tq-pv-life.is-tall {
+  display: none;
 }
 
-/* La vapeur qui monte des marmites */
-.tq-preview-steam {
-  position: absolute;
-  bottom: 38%;
-  width: 18%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 250, 240, 0.32), transparent 66%);
-  filter: blur(6px);
-  opacity: 0;
-  pointer-events: none;
-  animation: tq-preview-steam 6s ease-out infinite;
-}
-
-.tq-preview-steam.is-a {
-  left: 30%;
-}
-
-.tq-preview-steam.is-b {
-  left: 44%;
-  animation-delay: 2s;
-}
-
-.tq-preview-steam.is-c {
-  left: 58%;
-  animation-delay: 4s;
-}
-
-@keyframes tq-preview-drift {
-  from {
-    transform: scale(1.02) translate(0, 0);
+@media (min-width: 821px) {
+  .tq-pv-life.is-wide {
+    display: none;
   }
-  to {
-    transform: scale(1.08) translate(-0.8%, -1%);
+
+  .tq-pv-life.is-tall {
+    display: block;
   }
 }
 
-@keyframes tq-preview-glow {
-  from {
-    opacity: 0.6;
-  }
-  to {
-    opacity: 1;
-  }
+/* La vapeur : des volutes qui montent, gonflent et s'effacent */
+.tq-pv-puff {
+  opacity: 0.35;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: tq-pv-puff 3.3s ease-out infinite;
 }
 
-@keyframes tq-preview-steam {
+.tq-pv-puff.is-soft {
+  opacity: 0.2;
+  animation-duration: 4.4s;
+}
+
+@keyframes tq-pv-puff {
   0% {
     opacity: 0;
-    transform: translateY(0) scale(0.6);
+    transform: translateY(0) scale(0.55);
   }
   25% {
-    opacity: 1;
+    opacity: 0.8;
   }
   100% {
     opacity: 0;
-    transform: translateY(-120%) scale(1.5);
+    transform: translateY(-160%) scale(1.6);
   }
 }
 
-.reduce-motion .tq-preview img,
-.reduce-motion .tq-preview-glow,
-.reduce-motion .tq-preview-steam {
-  animation: none;
+/* Les bulles de la soupe, qui crèvent */
+.tq-pv-bubble {
+  fill: none;
+  stroke: #fff4d6;
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: tq-pv-bubble 1.35s ease-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tq-preview img,
-  .tq-preview-glow,
-  .tq-preview-steam {
-    animation: none;
+@keyframes tq-pv-bubble {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/* Le tapis du passe : une lueur dorée qui court vers le passe */
+.tq-pv-mat {
+  opacity: 0.25;
+  mix-blend-mode: screen;
+  animation: tq-pv-mat 1.6s ease-in-out infinite;
+}
+
+@keyframes tq-pv-mat {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  35% {
+    opacity: 0.9;
+  }
+}
+
+/* Le bon de commande : il tombe sur sa pince, se balance, se fait tamponner, s'envole */
+.tq-pv-ticket {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45));
+  animation: tq-pv-ticket 8s ease-in-out infinite;
+}
+
+@keyframes tq-pv-ticket {
+  0% {
+    opacity: 0;
+    transform: translateY(-140%) rotate(-8deg);
+  }
+  8% {
+    opacity: 1;
+    transform: translateY(4%) rotate(5deg);
+  }
+  13% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  20%,
+  40% {
+    transform: rotate(1.5deg);
+  }
+  30%,
+  52% {
+    transform: rotate(-1.5deg);
+  }
+  74% {
+    opacity: 1;
+    transform: rotate(0);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: translateY(-70%) scale(0.9);
+  }
+}
+
+/* Le temps du bon qui file */
+.tq-pv-time {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: tq-pv-time 8s linear infinite;
+}
+
+@keyframes tq-pv-time {
+  0%,
+  10% {
+    transform: scaleX(1);
+    fill: #5ac85a;
+  }
+  45% {
+    fill: #f2c24a;
+  }
+  58%,
+  100% {
+    transform: scaleX(0.38);
+    fill: #f2c24a;
+  }
+}
+
+.tq-pv-stamp {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: tq-pv-stamp 8s ease-out infinite;
+}
+
+@keyframes tq-pv-stamp {
+  0%,
+  57% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  62%,
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* Les points du plat servi, qui montent au passe */
+.tq-pv-points {
+  fill: #ffe08a;
+  stroke: #3a2416;
+  stroke-width: 5px;
+  paint-order: stroke;
+  font-family: var(--font-title), serif;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: tq-pv-points 8s ease-out infinite;
+}
+
+@keyframes tq-pv-points {
+  0%,
+  60% {
+    opacity: 0;
+    transform: translateY(20%) scale(0.7);
+  }
+  66% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(-40%) scale(1);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateY(-70%) scale(1);
   }
 }
