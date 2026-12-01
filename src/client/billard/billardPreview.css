@@ -1,4 +1,9 @@
-/* L'illustration du billard sur l'accueil */
+/* ------------------------------------------------------------------ */
+/* L'accueil : l'affiche du billard (image du jeu) et ce qui y vit      */
+/* Les styles de base sont l'image fixe (« Effets réduits ») ; tout     */
+/* s'arrête hors de l'écran (banners.css).                              */
+/* ------------------------------------------------------------------ */
+
 .bl-preview {
   position: absolute;
   inset: 0;
@@ -6,45 +11,62 @@
   background: radial-gradient(ellipse at 50% 60%, #2a6a44, #0c1a12 72%);
 }
 
+/* La caméra s'approche lentement du coup, puis recule */
+.bl-preview-frame {
+  position: absolute;
+  inset: 0;
+  transform-origin: 52% 56%;
+  animation: bl-pv-travel 12s ease-in-out infinite alternate;
+}
+
+@keyframes bl-pv-travel {
+  to {
+    scale: 1.06;
+  }
+}
+
+.bl-preview picture,
 .bl-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bl-preview img {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.bl-pv-life {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 55%;
-  animation: bl-preview-drift 24s ease-in-out infinite alternate;
+  pointer-events: none;
 }
 
-/* La lumière chaude de la lampe, qui respire */
-.bl-preview-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 55% 30% at 50% 18%, rgba(255, 214, 150, 0.22), transparent 70%);
+.bl-pv-life.is-tall {
+  display: none;
+}
+
+@media (min-width: 821px) {
+  .bl-pv-life.is-wide {
+    display: none;
+  }
+
+  .bl-pv-life.is-tall {
+    display: block;
+  }
+}
+
+/* La lumière de la lampe respire */
+.bl-pv-lamp {
   mix-blend-mode: screen;
-  animation: bl-preview-glow 5s ease-in-out infinite alternate;
-  pointer-events: none;
+  opacity: 0.8;
+  animation: bl-pv-lamp 4.5s ease-in-out infinite alternate;
 }
 
-/* Un reflet qui glisse lentement sur le vernis */
-.bl-preview-shine {
-  position: absolute;
-  inset: -20%;
-  background: linear-gradient(100deg, transparent 40%, rgba(255, 236, 200, 0.14) 50%, transparent 60%);
-  animation: bl-preview-shine 10s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes bl-preview-drift {
-  from {
-    transform: scale(1.02) translate(0, 0);
-  }
-  to {
-    transform: scale(1.08) translate(-0.8%, -1%);
-  }
-}
-
-@keyframes bl-preview-glow {
+@keyframes bl-pv-lamp {
   from {
     opacity: 0.55;
   }
@@ -53,28 +75,112 @@
   }
 }
 
-@keyframes bl-preview-shine {
-  0% {
-    transform: translateX(-40%);
-  }
-  60%,
-  100% {
-    transform: translateX(40%);
-  }
-}
-
-.game-stage.is-paused .bl-preview img,
-.game-stage.is-paused .bl-preview-glow,
-.game-stage.is-paused .bl-preview-shine {
-  animation-play-state: paused;
-}
-
-.game-stage.is-still .bl-preview img,
-.game-stage.is-still .bl-preview-glow,
-.game-stage.is-still .bl-preview-shine {
-  animation: none;
-}
-
-.game-stage.is-still .bl-preview-shine {
+/* La poussière dans la lumière : elle monte doucement, s'allume et s'éteint */
+.bl-pv-mote {
+  fill: #fff1c8;
   opacity: 0;
+  animation: bl-pv-mote 8s ease-in-out infinite;
+}
+
+@keyframes bl-pv-mote {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  30% {
+    opacity: 0.75;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -28px);
+  }
+}
+
+/* Le choc de la queue sur la blanche : l'éclat palpite, son onde s'élargit et s'efface */
+.bl-pv-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.85;
+  animation: bl-pv-burst 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes bl-pv-burst {
+  from {
+    transform: scale(0.82) rotate(-4deg);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.1) rotate(5deg);
+    opacity: 1;
+  }
+}
+
+.bl-pv-star {
+  fill: #fffbea;
+  stroke: #ffd34d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.bl-pv-wave {
+  fill: none;
+  stroke: #fffaf0;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bl-pv-wave 1.8s ease-out infinite;
+}
+
+@keyframes bl-pv-wave {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+/* La trace de la blanche qui file vers le triangle */
+.bl-pv-streak {
+  stroke: #ffffff;
+  stroke-linecap: round;
+  opacity: 0.55;
+  stroke-dasharray: 26 54;
+  animation: bl-pv-streak 0.8s linear infinite;
+}
+
+@keyframes bl-pv-streak {
+  to {
+    stroke-dashoffset: -80;
+  }
+}
+
+/* Un reflet qui court sur le triangle */
+.bl-pv-glint {
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bl-pv-glint 3.2s ease-in-out infinite;
+}
+
+@keyframes bl-pv-glint {
+  0%,
+  55% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }
