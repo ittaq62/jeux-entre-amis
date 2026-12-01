@@ -758,9 +758,118 @@
   transition: left 0.12s;
 }
 
-.cg-beat {
-  --beat: 0;
-  background: linear-gradient(180deg, hsl(48 100% calc(60% + var(--beat) * 25%)), #f2a23a);
+/* La corde : la jauge de chacun, un curseur qui va et vient et la zone verte où il faut taper */
+.cg-pullbox {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18px + var(--safe-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 28px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.cg-pullinfo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  min-height: 26px;
+  padding: 0 6px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.cg-verdict {
+  font-family: var(--font-title);
+  font-size: 22px;
+}
+
+.cg-verdict.is-hit {
+  color: #8cf0a0;
+  animation: cg-pop 0.25s ease-out;
+}
+
+.cg-verdict.is-miss {
+  color: #ff8a98;
+  animation: cg-shake 0.3s ease-out;
+}
+
+.cg-combo {
+  font-weight: 800;
+  font-size: 18px;
+  color: #ffd84a;
+}
+
+.cg-slider {
+  position: relative;
+  height: 46px;
+  border-radius: 23px;
+  background: rgba(10, 30, 23, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  touch-action: none;
+  overflow: hidden;
+}
+
+.cg-slider.is-hit {
+  border-color: #8cf0a0;
+}
+
+.cg-slider.is-miss,
+.cg-slider.is-stunned {
+  border-color: #ff6b7d;
+}
+
+.cg-zone {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #69db7c, #2f9a62);
+  box-shadow: 0 0 16px rgba(105, 219, 124, 0.6);
+  transition:
+    left 0.18s ease-out,
+    width 0.18s ease-out;
+}
+
+/* Le centre de la zone : c'est là que l'on tire le plus fort */
+.cg-zone i {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.cg-slider.is-stunned .cg-zone {
+  filter: grayscale(1) brightness(0.6);
+}
+
+.cg-cursor {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px #10231b,
+    0 0 12px rgba(255, 255, 255, 0.8);
+}
+
+.cg-pull {
+  position: static;
+  transform: none;
+  align-self: center;
+}
+
+.cg-pull.is-stunned {
+  filter: grayscale(0.8) brightness(0.8);
 }
 
 .cg-pads {

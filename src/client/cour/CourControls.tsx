@@ -192,6 +192,7 @@ function BiscuitControls({ s, stage }: { s: H; stage: BiscuitStage }) {
 }
 
 function CordeControls({ s, stage, serverNow }: { s: H; stage: CordeStage; serverNow: () => number }) {
+  // Le curseur bouge à chaque image (la scène le calcule à l'heure du serveur)
   const [, tick] = useState(0);
   useEffect(() => {
     let raf = 0;
@@ -202,17 +203,18 @@ function CordeControls({ s, stage, serverNow }: { s: H; stage: CordeStage; serve
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);
+  void serverNow;
   const playing = Boolean(s.playing);
   const myTeam = num(s.myTeam, -1);
   const rope = num(s.rope);
   const side = num(s.side);
-  const beat0 = num(s.beat0);
-  const ms = num(s.beatMs, 860);
-  const now = serverNow();
-  const phase = ((((now - beat0) % ms) + ms) % ms) / ms;
-  const near = Math.min(phase, 1 - phase);
-  const started = now >= beat0;
+  const started = Boolean(s.started);
   const lead = side === 0 ? 0 : -rope * side;
+  const zone = s.zone as { c: number; w: number } | null;
+  const result = s.result as { q: number; combo: number } | null;
+  const combo = num(s.combo);
+  const stunned = Boolean(s.stunned);
+  const verdict = stunned ? "Raté… tu glisses !" : result ? (result.q < 0 ? "Raté !" : result.q >= 0.75 ? "Parfait !" : "Bien !") : "";
   return (
     <>
       <div className="cg-status" style={{ "--team": TEAM_COLORS[myTeam] ?? "#fff" } as CSSProperties}>
@@ -220,24 +222,34 @@ function CordeControls({ s, stage, serverNow }: { s: H; stage: CordeStage; serve
           ? `Tu es chez ${TEAM_NAMES[myTeam] ?? "?"}`
           : playing
             ? started
-              ? near < 0.12
-                ? "HISSE !"
-                : "Ho…"
+              ? "Tire quand le curseur est dans le vert !"
               : "À vos cordes…"
             : `Rencontre ${num(s.cur) + 1} sur ${num(s.count)}`}
       </div>
       <div className="cg-rope" aria-hidden>
         <b style={{ left: `${50 + lead * 50}%` }} />
       </div>
-      {playing && (
-        <button
-          className={`cg-big cg-beat ${near < 0.12 && started ? "is-on" : ""}`}
-          onPointerDown={() => stage.tap()}
-          style={{ "--beat": `${1 - near * 2}` } as CSSProperties}
-        >
-          <strong>Hisse !</strong>
-          <small>touche pile sur le temps</small>
-        </button>
+      {playing && zone && (
+        <div className="cg-pullbox">
+          <div className="cg-pullinfo">
+            <span className={`cg-verdict ${result && result.q < 0 ? "is-miss" : result ? "is-hit" : ""}`}>{verdict}</span>
+            {combo > 1 && <span className="cg-combo">Série ×{combo}</span>}
+          </div>
+          <div
+            className={`cg-slider ${stunned ? "is-stunned" : ""} ${result ? (result.q < 0 ? "is-miss" : "is-hit") : ""}`}
+            onPointerDown={() => stage.tap()}
+            aria-hidden
+          >
+            <span className="cg-zone" style={{ left: `${(zone.c - zone.w / 2) * 100}%`, width: `${zone.w * 100}%` }}>
+              <i />
+            </span>
+            <b className="cg-cursor" style={{ left: `${num(s.cursor) * 100}%` }} />
+          </div>
+          <button className={`cg-big cg-pull ${stunned ? "is-stunned" : ""}`} onPointerDown={() => stage.tap()} disabled={!started}>
+            <strong>Tire !</strong>
+            <small>quand le curseur est dans le vert · espace</small>
+          </button>
+        </div>
       )}
     </>
   );

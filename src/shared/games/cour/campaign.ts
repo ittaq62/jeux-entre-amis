@@ -71,14 +71,14 @@ export const CHAPTERS: readonly Chapter[] = [
     title: "Le bassin de mousse",
     story: [
       "Deux plongeoirs, une corde, et entre les deux le grand bassin de mousse.",
-      "Ton équipe compte sur toi : tire pile sur le « hisse ! », tous ensemble.",
+      "Ton équipe compte sur toi : tire quand le curseur passe dans le vert, et enchaîne les coups réussis.",
     ],
     win: "Ho… hisse ! L'autre équipe a fini dans la mousse, pas la tienne.",
     rival: "Gaspard : « J'ai des bras en acier. Enfin, en acier mou. »",
     candidates: 16,
     keep: 8,
     level: "moyen",
-    goals: ["Gagner la rencontre", "Bien en rythme", "Presque toujours pile"],
+    goals: ["Gagner la rencontre", "Des coups bien placés", "Presque toujours au centre"],
   },
   {
     id: "nenuphars",

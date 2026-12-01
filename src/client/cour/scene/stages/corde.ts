@@ -4,7 +4,7 @@
 // tirée au bord bascule dans la mousse.
 
 import * as THREE from "three";
-import { BEAT_MS, ROPE_WIN, type CordeView } from "../../../../shared/games/cour/ep/corde.ts";
+import { COOLDOWN_MS, cursorAt, judgeTap, ROPE_WIN, STUN_MS, zoneOf, type CordeView } from "../../../../shared/games/cour/ep/corde.ts";
 import type { EpView, MatchView } from "../../../../shared/games/cour/match.ts";
 import type { ActorTarget } from "../crowd.ts";
 import { FoamPool } from "../pool.ts";
@@ -88,7 +88,15 @@ export class CordeStage implements Stage {
     const ribbon = this.rope.getObjectByName("ribbon")!;
     ribbon.rotation.y = Math.sin(now / 200) * 0.3;
     const pulling = v.stage === "match" && now >= v.beat0;
-    const beatK = ((now - v.beat0) / BEAT_MS) % 1;
+    // Ma jauge : le serveur fait foi dès qu'il a vu au moins autant de coups que moi
+    if (this.myIdx >= 0) {
+      const i = this.myIdx;
+      if (v.taps[i]! >= this.mine.taps || v.stage !== "match") {
+        this.mine.taps = v.taps[i]!;
+        this.mine.combo = v.combo[i]!;
+        this.mine.stun = Math.max(this.mine.stun, v.stun[i]!);
+      }
+    }
     // Les équipes : celles de la rencontre sur les plongeoirs, les autres au pied, les gagnants sur le côté
     const teams = new Set(v.team);
     const teamList = [...teams].sort();
@@ -146,13 +154,36 @@ export class CordeStage implements Stage {
       });
     }
     void m;
-    void beatK;
     return out;
   }
 
-  /** Mon coup sur la corde, à l'heure du serveur que je vois */
+  /** Ma jauge, prédite : mes coups, ma série, ma glissade, et le verdict de mon dernier coup (pour l'écran) */
+  private mine = { taps: 0, combo: 0, stun: 0, last: 0, result: null as null | { q: number; at: number; combo: number } };
+  private view: CordeView | null = null;
+
+  /** Mon coup : jugé tout de suite à l'écran (le même calcul que le serveur), envoyé avec l'heure du serveur que je vois */
   tap() {
-    this.ctx.send({ k: "tap", at: Math.round(this.ctx.serverNow()) });
+    const v = this.view;
+    const i = this.myIdx;
+    const at = Math.round(this.ctx.serverNow());
+    if (!v || i < 0 || v.stage !== "match" || v.st[i] !== 0 || at < v.beat0) return;
+    const match = v.matches[v.cur];
+    if (!match || !match.includes(v.team[i]!)) return;
+    if (at < this.mine.stun || at - this.mine.last < COOLDOWN_MS) return;
+    this.mine.last = at;
+    const z = zoneOf(v.seed[i]!, this.mine.taps, this.mine.combo);
+    const q = judgeTap(cursorAt(v.t0[i]!, at), z);
+    this.mine.taps++;
+    if (q < 0) {
+      this.mine.combo = 0;
+      this.mine.stun = at + STUN_MS;
+      this.ctx.sound("slip", { gain: 1 });
+    } else {
+      this.mine.combo++;
+      this.ctx.sound(q >= 0.75 ? "tick" : "heave", { gain: 1 });
+    }
+    this.mine.result = { q, at, combo: this.mine.combo };
+    this.ctx.send({ k: "tap", at });
   }
 
   key(code: string, down: boolean) {
@@ -161,14 +192,21 @@ export class CordeStage implements Stage {
 
   hud(ev: EpView, now: number) {
     const v = ev as CordeView;
+    this.view = v;
     const i = this.myIdx;
     const match = v.matches[v.cur];
     const myTeam = i >= 0 ? v.team[i]! : -1;
     const playing = Boolean(match && i >= 0 && match.includes(myTeam) && v.st[i] === 0 && v.stage === "match");
+    const zone = i >= 0 ? zoneOf(v.seed[i]!, this.mine.taps, this.mine.combo) : null;
     return {
       stage: v.stage,
       beat0: v.beat0,
-      beatMs: BEAT_MS,
+      started: now >= v.beat0,
+      cursor: i >= 0 ? cursorAt(v.t0[i]!, now) : 0,
+      zone,
+      combo: this.mine.combo,
+      stunned: now < this.mine.stun,
+      result: this.mine.result && now - this.mine.result.at < 700 ? this.mine.result : null,
       rope: v.rope / ROPE_WIN,
       force: v.force,
       match: match ?? null,
@@ -183,12 +221,11 @@ export class CordeStage implements Stage {
     };
   }
 
-  onFx(k: string, f: { a?: number; id?: string }) {
-    if (k === "hisse") this.ctx.sound("heave");
+  /** Les sons de la rencontre (mes coups, eux, sonnent à l'écran au moment où je tape) */
+  onFx(k: string) {
+    if (k === "hisse") this.ctx.sound("heave", { gain: 0.35 });
     else if (k === "tombe") this.ctx.sound("splashFoam");
     else if (k === "pret") this.ctx.sound("whistle");
-    else if (k === "parfait" && f.id === this.ctx.me) this.ctx.sound("tick", { gain: 0.6 });
-    else if (k === "glisse" && f.id === this.ctx.me) this.ctx.sound("slip");
   }
 
   camera(ev: EpView | null, m: MatchView, now: number): Shot {
